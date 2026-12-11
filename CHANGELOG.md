@@ -5,6 +5,12 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- String literals with extended delimiters no longer hide declarations or create false ones during the code check.
+
 ## 0.1.0 - 2026-12-10
 
 First release, for iOS apps, as one npm package: `npx @codual/constellation explore path/to/MyApp`.

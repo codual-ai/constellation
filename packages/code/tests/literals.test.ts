@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { swiftLiterals } from "../src/literals.js";
+import { nonCodeEnd, swiftLiterals } from "../src/literals.js";
 import { hasText, textIndex } from "../src/texts.js";
 
 const partsOf = (text: string) => swiftLiterals(text).map((literal) => literal.parts);
@@ -22,9 +22,29 @@ describe("swiftLiterals", () => {
     expect(partsOf('Text("Say \\"hi\\"")')).toEqual([['Say "hi"']]);
   });
 
+  it("reads quotes and literal backslashes in a string with extended delimiters", () => {
+    expect(partsOf(String.raw`Text(#"Say "hi" and \(name)"#)`)).toEqual([['Say "hi" and \\(name)']]);
+    expect(partsOf(String.raw`Text(#"A \#"# inside"#)`)).toEqual([['A "# inside']]);
+  });
+
+  it("reads interpolation and nested strings with their own delimiters", () => {
+    expect(partsOf(String.raw`Text(##"Say \##(label(#")"#))!"##)`)).toEqual([["Say ", "!"]]);
+  });
+
+  it("skips the full delimiter and reads on after an unclosed raw string", () => {
+    const raw = '##"Contains "# and more"##';
+    expect(nonCodeEnd(`${raw} struct Next {}`, 0)).toBe(raw.length);
+    expect(swiftLiterals('Text(#"Broken\nText("Kept")')).toEqual([{ parts: ["Kept"], line: 2 }]);
+  });
+
   it("skips comments and multi-line strings", () => {
     const code = '// Text("Old")\n/* Text("Gone") */\nlet note = """\nText("Inside")\n"""\nText("Kept")';
     expect(swiftLiterals(code)).toEqual([{ parts: ["Kept"], line: 6 }]);
+  });
+
+  it("skips multiline strings with extended delimiters until the matching close", () => {
+    const code = 'let note = #"""\n"""\nText("Inside")\n"""#\nText("Kept")';
+    expect(swiftLiterals(code)).toEqual([{ parts: ["Kept"], line: 5 }]);
   });
 
   it("skips a literal that doesn't close on its line, and reads on from the next", () => {

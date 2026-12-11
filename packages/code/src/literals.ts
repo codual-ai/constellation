@@ -25,19 +25,18 @@ export function swiftLiterals(text: string): Literal[] {
   let line = 1;
   let at = 0;
   while (at < text.length) {
-    const char = text[at];
     let end = at + 1;
     if (text.startsWith("//", at)) {
       end = indexOrEnd(text, "\n", at);
     } else if (text.startsWith("/*", at)) {
       end = blockCommentEnd(text, at + 2);
-    } else if (text.startsWith('"""', at)) {
-      end = indexOrEnd(text, '"""', at + 3) + 3;
-    } else if (char === '"') {
-      const read = readLiteral(text, at + 1, 0);
-      if (read.parts !== undefined && read.parts.join("").length <= MAX_LITERAL_LENGTH)
-        literals.push({ parts: read.parts, line });
-      end = read.end;
+    } else {
+      const read = readString(text, at, 0);
+      if (read !== undefined) {
+        if (read.parts !== undefined && read.parts.join("").length <= MAX_LITERAL_LENGTH)
+          literals.push({ parts: read.parts, line });
+        end = read.end;
+      }
     }
     line += countLines(text, at, end);
     at = end;
@@ -49,29 +48,49 @@ export function swiftLiterals(text: string): Literal[] {
 export function nonCodeEnd(text: string, at: number): number | undefined {
   if (text.startsWith("//", at)) return indexOrEnd(text, "\n", at);
   if (text.startsWith("/*", at)) return blockCommentEnd(text, at + 2);
-  if (text.startsWith('"""', at)) return indexOrEnd(text, '"""', at + 3) + 3;
-  if (text[at] === '"') return readLiteral(text, at + 1, 0).end;
-  return undefined;
+  return readString(text, at, 0)?.end;
+}
+
+function readString(text: string, at: number, depth: number): Read | undefined {
+  let quote = at;
+  if (text[quote] === "#" && text[quote - 1] !== "#") {
+    while (text[quote] === "#") quote += 1;
+  }
+  if (text[quote] !== '"') return undefined;
+  if (depth > MAX_DEPTH) return { parts: undefined, end: indexOrEnd(text, "\n", quote) };
+
+  const hashes = text.slice(at, quote);
+  if (text.startsWith('"""', quote)) {
+    const close = `"""${hashes}`;
+    const end = text.indexOf(close, quote + 3);
+    return { parts: undefined, end: end === -1 ? text.length : end + close.length };
+  }
+  return readLiteral(text, quote + 1, depth, hashes);
 }
 
 /** Reads a literal from just after its opening quote to its closing quote, or to the end of its line. */
-function readLiteral(text: string, start: number, depth: number): Read {
+function readLiteral(text: string, start: number, depth: number, hashes: string): Read {
+  const close = `"${hashes}`;
+  const escapePrefix = `\\${hashes}`;
   const parts: string[] = [];
   let part = "";
   let at = start;
   while (at < text.length) {
     const char = text[at];
     if (char === "\n") return { parts: undefined, end: at };
-    if (char === '"') return { parts: [...parts, part], end: at + 1 };
-    if (text.startsWith("\\(", at)) {
-      const end = interpolationEnd(text, at + 2, depth);
-      if (end === undefined) return { parts: undefined, end: indexOrEnd(text, "\n", at) };
-      parts.push(part);
-      part = "";
-      at = end;
-    } else if (char === "\\") {
-      part += text[at + 1] ?? "";
-      at += 2;
+    if (text.startsWith(close, at)) return { parts: [...parts, part], end: at + close.length };
+    const escapedAt = at + escapePrefix.length;
+    if (text.startsWith(escapePrefix, at) && (hashes === "" || text[escapedAt] !== "#")) {
+      if (text[escapedAt] === "(") {
+        const end = interpolationEnd(text, escapedAt + 1, depth);
+        if (end === undefined) return { parts: undefined, end: indexOrEnd(text, "\n", at) };
+        parts.push(part);
+        part = "";
+        at = end;
+      } else {
+        part += text[escapedAt] ?? "";
+        at = escapedAt + 1;
+      }
     } else {
       part += char;
       at += 1;
@@ -87,9 +106,8 @@ function interpolationEnd(text: string, start: number, depth: number): number | 
   while (at < text.length) {
     const char = text[at];
     if (char === "\n") return undefined;
-    if (char === '"') {
-      if (depth + 1 > MAX_DEPTH) return undefined;
-      const inner = readLiteral(text, at + 1, depth + 1);
+    const inner = readString(text, at, depth + 1);
+    if (inner !== undefined) {
       if (inner.parts === undefined) return undefined;
       at = inner.end;
       continue;
