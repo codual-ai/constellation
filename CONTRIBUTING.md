@@ -21,4 +21,24 @@ pnpm build
 
 `pnpm check` runs `lint`, `typecheck` and `test`, and `pnpm format` fixes formatting. None of these needs Xcode.
 
-To try a change on your own app, run the command you built: `node apps/cli/dist/cli.js explore path/to/MyApp`.
+## Test a code change without Xcode
+
+For a code check change, edit `packages/code/src/` and add an assertion to
+[the code check tests](packages/code/tests/check.test.ts). The tests use `writeApp()` from
+[the sample notes app](packages/code/tests/helpers/notes-app.ts) to write plain Swift files to a temporary
+directory. Pass file overrides to `writeApp()` when your case needs different source. `readCode()` reads
+these files and `checkMap()` checks a fixture map against them without building or launching an app.
+
+After `pnpm install`, run just this test file from the repository root:
+
+```sh
+pnpm exec vitest run packages/code/tests/check.test.ts
+```
+
+This check needs Node and pnpm only. It does not start a simulator, Xcode, or a coding agent.
+
+## Try a live exploration
+
+Exploring your own app is a separate check. It needs macOS, Xcode, an iOS simulator runtime, and a supported
+coding agent installed and signed in. If you have those set up, run the command you built:
+`node apps/cli/dist/cli.js explore path/to/MyApp`.
