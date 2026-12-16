@@ -7,7 +7,6 @@
 export { type ConstellationMap, type Screen, screenLabel } from "@codual/constellation-core";
 export {
   Gallery,
-  MapMessage,
   type MapModel,
   type MapSetup,
   MapSetupProvider,
@@ -15,5 +14,4 @@ export {
   PathList,
   PathMap,
   ScreenPanel,
-  screenAnchor,
 } from "@codual/constellation-react";
