@@ -5,12 +5,15 @@ import { describe, expect, it, vi } from "vitest";
 import { mapModel } from "../src/map-model.js";
 import { ScreenPanel } from "../src/screen-panel.js";
 import { checkedMap, sampleMap } from "./helpers/maps.js";
+import { withSetup } from "./helpers/setup.js";
 
 function renderPanel(screenId: string, map: ConstellationMap = sampleMap()) {
   const shown = map.screens.find((each) => each.id === screenId)!;
   const onSelect = vi.fn();
   const onClose = vi.fn();
-  render(<ScreenPanel model={mapModel(map)} screen={shown} onSelect={onSelect} onClose={onClose} />);
+  render(<ScreenPanel model={mapModel(map)} screen={shown} onSelect={onSelect} onClose={onClose} />, {
+    wrapper: withSetup(),
+  });
   return { onSelect, onClose, panel: screen.getByRole("region", { name: shown.name }) };
 }
 
@@ -110,6 +113,7 @@ describe("ScreenPanel", () => {
     const shown = model.byId.get("home")!;
     const { unmount } = render(
       <ScreenPanel model={model} screen={shown} onSelect={vi.fn()} onClose={vi.fn()} />,
+      { wrapper: withSetup() },
     );
     expect(opener).not.toHaveFocus();
     unmount();

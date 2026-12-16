@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  // Only the types, which bundling the published React entry reads; the code itself is used from its source.
+  "compilerOptions": {
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": ["vite/client"]
+  },
+  "include": ["src"]
+}

@@ -1,4 +1,4 @@
-import { mapFileUrl } from "@codual/constellation-server/routes";
+import { useMapSetup } from "./map-setup.js";
 
 /** Width over height of a phone screenshot, close enough for every current phone. */
 export const PHONE_ASPECT_RATIO = 9 / 19.5;
@@ -15,9 +15,10 @@ interface PhoneProps {
 
 /** A screenshot in a phone's shape, with corners that round the same at any size. */
 export function Phone({ image, alt, isSelected = false, isEager = false }: PhoneProps) {
+  const setup = useMapSetup();
   return (
     <img
-      src={mapFileUrl(image)}
+      src={setup.pictureUrl(image)}
       alt={alt}
       loading={isEager ? "eager" : "lazy"}
       decoding="async"

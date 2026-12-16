@@ -1,10 +1,8 @@
+import { SCREEN_ANCHOR_PREFIX as PREFIX } from "@codual/constellation-react";
 import { useCallback, useEffect, useState } from "react";
 
-const PREFIX = "screen-";
-
-/** The id of a screen's element on the page, so `#screen-<id>` links straight to it. */
-export const screenAnchor = (screenId: string) => `${PREFIX}${screenId}`;
-export const screenHref = (screenId: string) => `#${PREFIX}${encodeURIComponent(screenId)}`;
+/** The page's address for a screen, `#screen-<id>`, which links straight to its picture in the gallery. */
+const screenHref = (screenId: string) => `#${PREFIX}${encodeURIComponent(screenId)}`;
 
 /** The screen the page's address names, and the call that opens another (or none); Back returns to the last. */
 export function useScreenAnchor(): [string | undefined, (screenId: string | undefined) => void] {

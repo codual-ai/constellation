@@ -4,7 +4,6 @@ import { coverState } from "./map-facts.js";
 import type { MapModel } from "./map-model.js";
 import { type MapPath, pathDetail, pathSummary, pathTitle } from "./paths.js";
 import { Phone } from "./phone.js";
-import { screenHref } from "./use-screen-anchor.js";
 import { counted, joinDetails } from "./words.js";
 
 const MAX_PICTURES = 3;
@@ -14,10 +13,12 @@ interface PathCardProps {
   path: MapPath;
   areas: MapModel["areas"];
   onShow: () => void;
+  /** Opens a screen of the path. */
+  onSelect: (screenId: string) => void;
 }
 
 /** One path: what it passes through, its first screens, and each step with what leads on to the next. */
-export function PathCard({ path, areas, onShow }: PathCardProps) {
+export function PathCard({ path, areas, onShow, onSelect }: PathCardProps) {
   const titleId = useId();
   const hidden = path.screens.length - MAX_STEPS;
   return (
@@ -42,9 +43,9 @@ export function PathCard({ path, areas, onShow }: PathCardProps) {
               {String(index + 1).padStart(2, "0")}
             </span>
             <div className="min-w-0 flex-1">
-              <a href={screenHref(screen.id)} className="hover:underline">
+              <button type="button" onClick={() => onSelect(screen.id)} className="text-left hover:underline">
                 {screenLabel(screen)}
-              </a>
+              </button>
               {path.links[index] && (
                 <span className="block text-xs text-muted-foreground">{path.links[index].trigger}</span>
               )}

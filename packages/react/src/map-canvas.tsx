@@ -9,6 +9,7 @@ import {
   ReactFlow,
   useReactFlow,
 } from "@xyflow/react";
+import type { ELK } from "elkjs/lib/elk-api.js";
 import { useEffect, useMemo, useState } from "react";
 import { type MapGraph, mapGraph, type ScreenNode } from "./graph.js";
 import {
@@ -19,10 +20,10 @@ import {
   placeShape,
   shapeOf,
 } from "./layout.js";
-import { startLayoutEngine } from "./layout-engine.js";
 import { LinkArrow } from "./link-arrow.js";
 import { MapMessage } from "./map-message.js";
 import type { MapModel } from "./map-model.js";
+import { useMapSetup } from "./map-setup.js";
 import { ScreenThumb } from "./screen-thumb.js";
 import { useKept } from "./use-kept.js";
 
@@ -72,7 +73,7 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
       nodeTypes={NODE_TYPES}
       edgeTypes={EDGE_TYPES}
       defaultEdgeOptions={EDGE_OPTIONS}
-      defaultMarkerColor="var(--edge)"
+      defaultMarkerColor="var(--constellation-edge)"
       onNodesChange={(changes) => onSelect(selectionAfter(selectedId, changes))}
       onPaneClick={() => onSelect(undefined)}
       nodesDraggable={false}
@@ -97,7 +98,7 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
           position="top-center"
           className="rounded-md border border-border bg-background px-2.5 py-1 text-xs"
         >
-          The full layout took too long, so the screens are shown on a grid.
+          The full layout couldn't be made, so the screens are shown on a grid.
         </Panel>
       )}
     </ReactFlow>
@@ -122,7 +123,15 @@ function LegendItem({ label, dashes }: { label: string; dashes?: string }) {
   return (
     <span className="flex items-center gap-1.5">
       <svg width="20" height="2" aria-hidden="true">
-        <line x1="0" y1="1" x2="20" y2="1" stroke="var(--edge)" strokeWidth="1.5" strokeDasharray={dashes} />
+        <line
+          x1="0"
+          y1="1"
+          x2="20"
+          y2="1"
+          stroke="var(--constellation-edge)"
+          strokeWidth="1.5"
+          strokeDasharray={dashes}
+        />
       </svg>
       {label}
     </span>
@@ -137,18 +146,31 @@ function useLayout(graph: MapGraph): Layout {
   const next = shapeOf(graph);
   const shape = useKept(next, next.key);
   const [layout, setLayout] = useState<Layout>({ kind: "placing" });
+  const setup = useMapSetup();
   useEffect(() => {
     let isCurrent = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error("The layout took too long.")), LAYOUT_TIMEOUT_MS);
     });
-    const engine = startLayoutEngine();
+    let engine: ELK | undefined;
+    // Stops the engine once, whether its layout ends first or the canvas goes away first.
     const stop = () => {
       clearTimeout(timer);
-      engine.terminateWorker();
+      const running = engine;
+      engine = undefined;
+      try {
+        running?.terminateWorker();
+      } catch {
+        // An engine laying out without a worker of its own has none to stop.
+      }
     };
-    Promise.race([placeShape(shape, engine), tooLong])
+    const place = async () => {
+      engine = setup.startLayoutEngine();
+      return placeShape(shape, engine);
+    };
+    // An engine that can't even start, such as a worker the page may not load, falls back to the grid too.
+    Promise.race([place(), tooLong])
       .then(
         (placement) => isCurrent && setLayout({ kind: "placed", placement, isGrid: false }),
         () => isCurrent && setLayout({ kind: "placed", placement: gridPlacement(shape), isGrid: true }),
@@ -158,7 +180,7 @@ function useLayout(graph: MapGraph): Layout {
       isCurrent = false;
       stop();
     };
-  }, [shape]);
+  }, [shape, setup]);
   return layout;
 }
 

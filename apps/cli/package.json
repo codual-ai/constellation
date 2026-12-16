@@ -12,6 +12,17 @@
   "bin": {
     "constellation": "dist/cli.js"
   },
+  "exports": {
+    "./map": {
+      "types": "./dist/map-file.d.ts",
+      "default": "./dist/map-file.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    },
+    "./react/styles.css": "./dist/react/styles.css"
+  },
   "files": [
     "dist",
     "LICENSE",
@@ -22,8 +33,28 @@
   },
   "scripts": {
     "build": "rolldown -c",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.react.json --noEmit",
     "prepack": "pnpm --dir ../.. build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
+  },
+  "peerDependencies": {
+    "elkjs": "^0.12.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "elkjs": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "tailwindcss": {
+      "optional": true
+    }
   },
   "dependencies": {
     "@codual/runner": "0.7.0",
@@ -36,8 +67,15 @@
     "@codual/constellation-code": "workspace:*",
     "@codual/constellation-core": "workspace:*",
     "@codual/constellation-explore": "workspace:*",
+    "@codual/constellation-react": "workspace:*",
     "@codual/constellation-server": "workspace:*",
     "@codual/constellation-web": "workspace:*",
-    "rolldown": "1.2.19"
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "elkjs": "0.12.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "rolldown": "1.2.19",
+    "rolldown-plugin-dts": "0.30.0"
   }
 }

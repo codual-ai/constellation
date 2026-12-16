@@ -7,9 +7,15 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "node", include: ["packages/*/tests/**/*.test.ts", "apps/cli/tests/**/*.test.ts"] },
+        test: {
+          name: "node",
+          include: ["packages/*/tests/**/*.test.ts", "apps/cli/tests/**/*.test.ts"],
+          // The map views run in a page, so they have a project of their own below.
+          exclude: ["packages/react/**"],
+        },
       },
       "apps/web",
+      "packages/react",
     ],
   },
 });

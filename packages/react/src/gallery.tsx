@@ -6,7 +6,7 @@ import type { MapModel } from "./map-model.js";
 import { NotReached } from "./not-reached.js";
 import { PathCard } from "./path-card.js";
 import { Phone } from "./phone.js";
-import { screenAnchor, screenHref } from "./use-screen-anchor.js";
+import { screenAnchor } from "./screen-anchor.js";
 import { counted } from "./words.js";
 
 /** How many of the missing screens' areas the closed line names; opening it lists every screen. */
@@ -18,18 +18,24 @@ interface GalleryProps {
   model: MapModel;
   selectedId: string | undefined;
   onShowPath: (pathId: string) => void;
+  /** Opens a screen, from its picture or a path's steps. */
+  onSelect: (screenId: string) => void;
 }
 
 /** Every screen as a large picture, nearest the start first, then the main paths through the app. */
-export function Gallery({ model, selectedId, onShowPath }: GalleryProps) {
+export function Gallery({ model, selectedId, onShowPath, onSelect }: GalleryProps) {
   const { map, areas, paths, total } = model;
   const explored = exploredAt(map);
 
-  // A screen opened by its link, or from the panel, scrolls into view; the page loads after the browser's own jump.
+  // A screen opened from elsewhere, such as the panel or the page's address, scrolls into view.
   useEffect(() => {
-    if (selectedId !== undefined)
-      document.getElementById(screenAnchor(selectedId))?.scrollIntoView({ block: "center" });
+    if (selectedId !== undefined) scrollToScreen(selectedId);
   }, [selectedId]);
+  // A path's step scrolls to its screen even when that screen is already the one open.
+  const openStep = (screenId: string) => {
+    onSelect(screenId);
+    scrollToScreen(screenId);
+  };
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -46,6 +52,7 @@ export function Gallery({ model, selectedId, onShowPath }: GalleryProps) {
                   screen={screen}
                   area={areas.get(screen.id)}
                   isSelected={screen.id === selectedId}
+                  onSelect={() => onSelect(screen.id)}
                 />
               </li>
             ))}
@@ -75,7 +82,13 @@ export function Gallery({ model, selectedId, onShowPath }: GalleryProps) {
           ) : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-4">
               {paths.map((path) => (
-                <PathCard key={path.id} path={path} areas={areas} onShow={() => onShowPath(path.id)} />
+                <PathCard
+                  key={path.id}
+                  path={path}
+                  areas={areas}
+                  onShow={() => onShowPath(path.id)}
+                  onSelect={openStep}
+                />
               ))}
             </div>
           )}
@@ -85,6 +98,9 @@ export function Gallery({ model, selectedId, onShowPath }: GalleryProps) {
     </div>
   );
 }
+
+const scrollToScreen = (screenId: string) =>
+  document.getElementById(screenAnchor(screenId))?.scrollIntoView({ block: "center" });
 
 function SectionTitle({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -101,13 +117,19 @@ interface ScreenTileProps {
   screen: Screen;
   area: string | undefined;
   isSelected: boolean;
+  onSelect: () => void;
 }
 
-function ScreenTile({ screen, area, isSelected }: ScreenTileProps) {
+function ScreenTile({ screen, area, isSelected, onSelect }: ScreenTileProps) {
   const more = screen.states.length - 1;
   const details = screenDetail(screen, area);
   return (
-    <a href={screenHref(screen.id)} aria-current={isSelected ? "true" : undefined} className="group block">
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-current={isSelected ? "true" : undefined}
+      className="group block w-full text-left"
+    >
       <Phone image={coverState(screen).image} alt="" isSelected={isSelected} />
       <span className="mt-3 flex items-baseline justify-between gap-2">
         <span className="truncate text-sm font-medium group-hover:underline">{screenLabel(screen)}</span>
@@ -116,6 +138,6 @@ function ScreenTile({ screen, area, isSelected }: ScreenTileProps) {
         )}
       </span>
       <span className="block text-xs text-muted-foreground">{details}</span>
-    </a>
+    </button>
   );
 }

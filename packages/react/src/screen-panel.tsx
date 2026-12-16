@@ -30,7 +30,7 @@ interface ScreenPanelProps {
   onClose: () => void;
 }
 
-/** Everything the map knows about one screen. Escape closes it. */
+/** Everything the map knows about one screen, along the right edge of the area holding it. Escape closes it. */
 export function ScreenPanel({ model, screen, onSelect, onClose }: ScreenPanelProps) {
   const { map, byId, areas, paths } = model;
   const headingId = useId();
@@ -61,7 +61,7 @@ export function ScreenPanel({ model, screen, onSelect, onClose }: ScreenPanelPro
   return (
     <section
       aria-labelledby={headingId}
-      className="fixed top-12 right-0 bottom-0 z-10 flex w-[420px] flex-col border-l border-border bg-background"
+      className="absolute inset-y-0 right-0 z-10 flex w-[420px] max-w-full flex-col border-l border-border bg-background"
     >
       <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="min-w-0">

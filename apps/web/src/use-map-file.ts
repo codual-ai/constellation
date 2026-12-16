@@ -1,7 +1,7 @@
 import { parseMap } from "@codual/constellation-core";
+import { type MapModel, mapModel } from "@codual/constellation-react";
 import { ROUTES } from "@codual/constellation-server/routes";
 import { useEffect, useState } from "react";
-import { type MapModel, mapModel } from "./map-model.js";
 
 const LOAD_TIMEOUT_MS = 10_000;
 /** How many times a failed load is tried again, waiting this long, then twice as long each time. */
