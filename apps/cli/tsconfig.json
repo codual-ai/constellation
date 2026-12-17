@@ -5,5 +5,7 @@
     "rootDir": ".",
     "customConditions": ["source"]
   },
-  "include": ["src", "tests", "rolldown.config.ts"]
+  "include": ["src", "tests", "rolldown.config.ts"],
+  // The React entry has its own, with JSX and the DOM.
+  "exclude": ["src/react.ts"]
 }

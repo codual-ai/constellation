@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  // The React entry, with JSX and the DOM.
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/react.ts"],
+  "exclude": []
+}

@@ -1,30 +1,41 @@
+import {
+  Gallery,
+  MapMessage,
+  type MapModel,
+  type MapSetup,
+  MapSetupProvider,
+  MapView,
+  ScreenPanel,
+} from "@codual/constellation-react";
+import { mapFileUrl } from "@codual/constellation-server/routes";
 import { useState } from "react";
-import { Gallery } from "./gallery.js";
-import { MapMessage } from "./map-message.js";
-import type { MapModel } from "./map-model.js";
-import { MapView } from "./map-view.js";
-import { ScreenPanel } from "./screen-panel.js";
+import { startLayoutEngine } from "./layout-engine.js";
 import { TopBar, type View } from "./top-bar.js";
 import { type MapFile, useMapFile } from "./use-map-file.js";
 import { useScreenAnchor } from "./use-screen-anchor.js";
+
+/** The map page's pictures come from its server, and each layout runs in a worker of its own. */
+const SETUP: MapSetup = { pictureUrl: mapFileUrl, startLayoutEngine };
 
 export function App() {
   const file = useMapFile();
   const [view, setView] = useState<View>("gallery");
   return (
-    <div className="flex h-dvh flex-col bg-background text-foreground">
-      <TopBar model={file.kind === "ready" ? file.model : undefined} view={view} onViewChange={setView} />
-      <main className="relative flex min-h-0 flex-1">
-        {file.kind === "ready" ? (
-          <>
-            <Explorer model={file.model} view={view} onViewChange={setView} />
-            {file.isStale && <StaleNotice />}
-          </>
-        ) : (
-          <FileMessage file={file} />
-        )}
-      </main>
-    </div>
+    <MapSetupProvider setup={SETUP}>
+      <div className="flex h-dvh flex-col bg-background text-foreground">
+        <TopBar model={file.kind === "ready" ? file.model : undefined} view={view} onViewChange={setView} />
+        <main className="relative flex min-h-0 flex-1">
+          {file.kind === "ready" ? (
+            <>
+              <Explorer model={file.model} view={view} onViewChange={setView} />
+              {file.isStale && <StaleNotice />}
+            </>
+          ) : (
+            <FileMessage file={file} />
+          )}
+        </main>
+      </div>
+    </MapSetupProvider>
   );
 }
 
@@ -46,7 +57,7 @@ function Explorer({ model, view, onViewChange }: ExplorerProps) {
   return (
     <>
       {view === "gallery" ? (
-        <Gallery model={model} selectedId={selected?.id} onShowPath={showPath} />
+        <Gallery model={model} selectedId={selected?.id} onShowPath={showPath} onSelect={select} />
       ) : (
         <MapView
           model={model}

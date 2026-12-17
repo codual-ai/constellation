@@ -5,12 +5,16 @@ import { describe, expect, it, vi } from "vitest";
 import { mapModel } from "../src/map-model.js";
 import { ScreenPanel } from "../src/screen-panel.js";
 import { checkedMap, sampleMap } from "./helpers/maps.js";
+import { withSetup } from "./helpers/setup.js";
 
+/** Shows the panel for a copy of the screen, as an app holding its own screen objects would pass it. */
 function renderPanel(screenId: string, map: ConstellationMap = sampleMap()) {
-  const shown = map.screens.find((each) => each.id === screenId)!;
+  const shown = { ...map.screens.find((each) => each.id === screenId)! };
   const onSelect = vi.fn();
   const onClose = vi.fn();
-  render(<ScreenPanel model={mapModel(map)} screen={shown} onSelect={onSelect} onClose={onClose} />);
+  render(<ScreenPanel model={mapModel(map)} screen={shown} onSelect={onSelect} onClose={onClose} />, {
+    wrapper: withSetup(),
+  });
   return { onSelect, onClose, panel: screen.getByRole("region", { name: shown.name }) };
 }
 
@@ -87,9 +91,8 @@ describe("ScreenPanel", () => {
       "In code: HomeScreen.swift:30",
     );
     expect(within(leadsTo).getByRole("button", { name: /^List/ })).toHaveTextContent("Not found in code");
-    expect(within(panel).getByRole("button", { name: /Tap Back/ })).toHaveTextContent(
-      "Can't be checked against code",
-    );
+    // A link the check can't judge says nothing about the code.
+    expect(within(panel).getByRole("button", { name: /Tap Back/ })).not.toHaveTextContent(/code/);
   });
 
   it("says when no view in the code matched a checked screen", () => {
@@ -110,6 +113,7 @@ describe("ScreenPanel", () => {
     const shown = model.byId.get("home")!;
     const { unmount } = render(
       <ScreenPanel model={model} screen={shown} onSelect={vi.fn()} onClose={vi.fn()} />,
+      { wrapper: withSetup() },
     );
     expect(opener).not.toHaveFocus();
     unmount();

@@ -1,9 +1,9 @@
 import { serializeMap } from "@codual/constellation-core";
+import { mapModel } from "@codual/constellation-react";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mapModel } from "../src/map-model.js";
+import { sampleMap } from "../../../packages/react/tests/helpers/maps.js";
 import { keepShowing, type MapFile, useMapFile } from "../src/use-map-file.js";
-import { sampleMap } from "./helpers/maps.js";
 
 const ready: MapFile = { kind: "ready", model: mapModel(sampleMap()), isStale: false };
 const failed: MapFile = { kind: "failed", message: "It isn't valid JSON." };

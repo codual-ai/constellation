@@ -94,6 +94,17 @@ function wayTo(end: Link, arrivedBy: ReadonlyMap<string, Link>): Link[] {
 
 export const pathTitle = (path: MapPath) => `${labelOf(path.screens[0])} to ${labelOf(path.screens.at(-1))}`;
 
+/** Where the path ends, which names it in a list whose paths all start at the same screen. */
+export const pathEnd = (path: MapPath): string => labelOf(path.screens.at(-1)) ?? pathTitle(path);
+
+/** The name of the screen every path starts at, or undefined when they start at different screens. */
+export function sharedStart(paths: readonly MapPath[]): string | undefined {
+  const first = paths[0];
+  const starts = new Set(paths.map((path) => path.screens[0]?.id));
+  if (first === undefined || starts.size !== 1) return undefined;
+  return labelOf(first.screens[0]);
+}
+
 /**
  * How long the path is and the screen under the start it goes through, which tells apart two paths with the same
  * ends: "3 screens · Join a table".

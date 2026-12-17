@@ -1,7 +1,5 @@
 import { coverageText } from "@codual/constellation-core";
-import { elements } from "./map-facts.js";
-import type { MapModel } from "./map-model.js";
-import { counted, joinDetails } from "./words.js";
+import { counted, elements, joinDetails, type MapModel } from "@codual/constellation-react";
 
 const PRODUCT = "Codual Constellation";
 const VIEWS = ["gallery", "map"] as const;

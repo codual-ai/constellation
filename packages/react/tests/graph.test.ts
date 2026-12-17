@@ -22,15 +22,14 @@ describe("mapGraph", () => {
     expect(edges.find((edge) => edge.target === "settings")?.data.label).toBe("Tap Settings or Swipe left");
   });
 
-  it("marks each arrow of a checked map as in code, not found or not checkable, in its label too", () => {
+  it("marks each arrow of a checked map as in code, not found or not checkable, naming the first two in its label", () => {
     const edges = mapGraph(mapModel(checkedMap())).edges;
     const settings = edges.find((edge) => edge.target === "settings");
     expect(settings?.data).toEqual({ label: "Tap Settings or Swipe left · in code", inCode: "found" });
     expect(edges.find((edge) => edge.target === "list")?.data.inCode).toBe("not found");
-    expect(edges.find((edge) => edge.target === "home")?.data).toEqual({
-      label: "Tap Back · can't be checked against code",
-      inCode: "not checkable",
-    });
+    const back = edges.find((edge) => edge.target === "home");
+    expect(back?.data).toEqual({ label: "Tap Back", inCode: "not checkable" });
+    expect(back?.ariaLabel).toMatch(/^Tap Back · can't be checked against code: /);
   });
 
   it("leaves the arrows of a map not checked against the code unmarked", () => {

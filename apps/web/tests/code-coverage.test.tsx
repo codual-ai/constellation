@@ -1,12 +1,15 @@
+import { Gallery, mapModel } from "@codual/constellation-react";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Gallery } from "../src/gallery.js";
-import { mapModel } from "../src/map-model.js";
+import { checkedMap, sampleMap } from "../../../packages/react/tests/helpers/maps.js";
+import { withSetup } from "../../../packages/react/tests/helpers/setup.js";
 import { TopBar } from "../src/top-bar.js";
-import { checkedMap, sampleMap } from "./helpers/maps.js";
 
 const renderGallery = (model = mapModel(checkedMap())) =>
-  render(<Gallery model={model} selectedId={undefined} onShowPath={() => undefined} />);
+  render(
+    <Gallery model={model} selectedId={undefined} onShowPath={() => undefined} onSelect={() => undefined} />,
+    { wrapper: withSetup() },
+  );
 
 describe("code coverage", () => {
   it("shows in the top bar how many of the code's screens aren't on the map yet", () => {

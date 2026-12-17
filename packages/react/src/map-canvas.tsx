@@ -2,6 +2,7 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  type FitViewOptions,
   MarkerType,
   MiniMap,
   type NodeChange,
@@ -9,6 +10,7 @@ import {
   ReactFlow,
   useReactFlow,
 } from "@xyflow/react";
+import type { ELK } from "elkjs/lib/elk-api.js";
 import { useEffect, useMemo, useState } from "react";
 import { type MapGraph, mapGraph, type ScreenNode } from "./graph.js";
 import {
@@ -19,12 +21,13 @@ import {
   placeShape,
   shapeOf,
 } from "./layout.js";
-import { startLayoutEngine } from "./layout-engine.js";
 import { LinkArrow } from "./link-arrow.js";
 import { MapMessage } from "./map-message.js";
 import type { MapModel } from "./map-model.js";
+import { useMapSetup } from "./map-setup.js";
 import { ScreenThumb } from "./screen-thumb.js";
 import { useKept } from "./use-kept.js";
+import { useOnChange } from "./use-on-change.js";
 
 const NODE_TYPES = { screen: ScreenThumb };
 const EDGE_TYPES = { link: LinkArrow };
@@ -63,16 +66,18 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
         : undefined,
     [mapped, layout, highlight, selectedId],
   );
+  const opening = useMemo(() => firstFit(selectedId, highlight), [selectedId, highlight]);
   if (layout.kind === "placing" || graph === undefined) return <MapMessage title="Laying out the map…" />;
   return (
     <ReactFlow
       aria-label="Map of the app's screens"
+      className="constellation-canvas"
       nodes={graph.nodes}
       edges={graph.edges}
       nodeTypes={NODE_TYPES}
       edgeTypes={EDGE_TYPES}
       defaultEdgeOptions={EDGE_OPTIONS}
-      defaultMarkerColor="var(--edge)"
+      defaultMarkerColor="var(--constellation-edge)"
       onNodesChange={(changes) => onSelect(selectionAfter(selectedId, changes))}
       onPaneClick={() => onSelect(undefined)}
       nodesDraggable={false}
@@ -85,7 +90,7 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
       colorMode="system"
       proOptions={{ hideAttribution: true }}
       fitView
-      fitViewOptions={FIT_OPTIONS}
+      fitViewOptions={opening}
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
       <Controls position="top-left" orientation="horizontal" showInteractive={false} />
@@ -97,7 +102,7 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
           position="top-center"
           className="rounded-md border border-border bg-background px-2.5 py-1 text-xs"
         >
-          The full layout took too long, so the screens are shown on a grid.
+          The full layout couldn't be made, so the screens are shown on a grid.
         </Panel>
       )}
     </ReactFlow>
@@ -109,7 +114,7 @@ function CodeLegend() {
   return (
     <Panel
       position="bottom-left"
-      className="flex gap-4 rounded-md border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground"
+      className="flex flex-wrap gap-x-4 gap-y-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground"
     >
       <LegendItem label="In code" />
       <LegendItem label="Not found in code" dashes="4 3" />
@@ -120,9 +125,17 @@ function CodeLegend() {
 
 function LegendItem({ label, dashes }: { label: string; dashes?: string }) {
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
       <svg width="20" height="2" aria-hidden="true">
-        <line x1="0" y1="1" x2="20" y2="1" stroke="var(--edge)" strokeWidth="1.5" strokeDasharray={dashes} />
+        <line
+          x1="0"
+          y1="1"
+          x2="20"
+          y2="1"
+          stroke="var(--constellation-edge)"
+          strokeWidth="1.5"
+          strokeDasharray={dashes}
+        />
       </svg>
       {label}
     </span>
@@ -137,18 +150,31 @@ function useLayout(graph: MapGraph): Layout {
   const next = shapeOf(graph);
   const shape = useKept(next, next.key);
   const [layout, setLayout] = useState<Layout>({ kind: "placing" });
+  const { startLayoutEngine } = useMapSetup();
   useEffect(() => {
     let isCurrent = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tooLong = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error("The layout took too long.")), LAYOUT_TIMEOUT_MS);
     });
-    const engine = startLayoutEngine();
+    let engine: ELK | undefined;
+    // Stops the engine once, whether its layout ends first or the canvas goes away first.
     const stop = () => {
       clearTimeout(timer);
-      engine.terminateWorker();
+      const running = engine;
+      engine = undefined;
+      try {
+        running?.terminateWorker();
+      } catch {
+        // An engine laying out without a worker of its own has none to stop.
+      }
     };
-    Promise.race([placeShape(shape, engine), tooLong])
+    const place = async () => {
+      engine = startLayoutEngine();
+      return placeShape(shape, engine);
+    };
+    // An engine that can't even start, such as a worker the page may not load, falls back to the grid too.
+    Promise.race([place(), tooLong])
       .then(
         (placement) => isCurrent && setLayout({ kind: "placed", placement, isGrid: false }),
         () => isCurrent && setLayout({ kind: "placed", placement: gridPlacement(shape), isGrid: true }),
@@ -158,7 +184,7 @@ function useLayout(graph: MapGraph): Layout {
       isCurrent = false;
       stop();
     };
-  }, [shape]);
+  }, [shape, startLayoutEngine]);
   return layout;
 }
 
@@ -202,16 +228,25 @@ function FollowFocus({
   screenId: string | undefined;
 }) {
   const flow = useReactFlow<ScreenNode>();
-  useEffect(() => {
-    const nodes = highlight && [...highlight.screens].map((id) => ({ id }));
-    flow.fitView({ ...FIT_OPTIONS, duration: PAN_MS, ...(nodes && { nodes }) });
-  }, [highlight, flow]);
-  useEffect(() => {
-    const node = screenId === undefined ? undefined : flow.getNode(screenId);
+  // Neither follows what the canvas opened on, which its first fit already shows, since both start with the layout.
+  useOnChange(highlight, (shown) => {
+    flow.fitView({ ...FIT_OPTIONS, duration: PAN_MS, ...(shown && { nodes: nodesOf(shown) }) });
+  });
+  useOnChange(screenId, (picked) => {
+    const node = picked === undefined ? undefined : flow.getNode(picked);
     if (node === undefined) return;
     const x = node.position.x + (node.width ?? 0) / 2;
     const y = node.position.y + (node.height ?? 0) / 2;
     flow.setCenter(x, y, { zoom: Math.max(flow.getZoom(), 1), duration: PAN_MS });
-  }, [screenId, flow]);
+  });
   return null;
 }
+
+/** How the canvas first fits its view: on the picked screen, close up, or on the path picked out, or the whole map. */
+function firstFit(screenId: string | undefined, highlight: Highlight | undefined): FitViewOptions {
+  if (screenId !== undefined) return { ...FIT_OPTIONS, nodes: [{ id: screenId }], maxZoom: 1 };
+  if (highlight !== undefined) return { ...FIT_OPTIONS, nodes: nodesOf(highlight) };
+  return FIT_OPTIONS;
+}
+
+const nodesOf = (highlight: Highlight) => [...highlight.screens].map((id) => ({ id }));

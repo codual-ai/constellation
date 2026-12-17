@@ -70,13 +70,16 @@ function linkEdge(id: string, links: readonly Link[], byId: MapModel["byId"], is
   if (first === undefined) throw new Error("An edge needs a link.");
   const inCode = isChecked ? edgeInCode(links.map((link) => linkInCode(link, byId))) : undefined;
   const triggers = links.map((link) => link.trigger).join(" or ");
-  const label = inCode === undefined ? triggers : `${triggers} · ${LINK_IN_CODE_WORDS[inCode]}`;
+  const spoken = inCode === undefined ? triggers : `${triggers} · ${LINK_IN_CODE_WORDS[inCode]}`;
+  // The arrow's own dotted line shows a link the check can't judge, so its label doesn't say it again; a screen
+  // reader, which can't see the line, still hears it.
+  const label = inCode === "not checkable" ? triggers : spoken;
   return {
     id,
     type: "link",
     source: first.from,
     target: first.to,
-    ariaLabel: `${label}: ${labelOf(byId.get(first.from))} to ${labelOf(byId.get(first.to))}`,
+    ariaLabel: `${spoken}: ${labelOf(byId.get(first.from))} to ${labelOf(byId.get(first.to))}`,
     data: { label, inCode },
   };
 }

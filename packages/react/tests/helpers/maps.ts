@@ -1,5 +1,5 @@
 import type { ConstellationMap } from "@codual/constellation-core";
-import { image, link, map, screen } from "../../../../packages/core/tests/helpers/maps.js";
+import { image, link, map, screen } from "../../../core/tests/helpers/maps.js";
 
 const at = (second: number) => `2026-11-28T10:00:${String(second).padStart(2, "0")}.000Z`;
 
