@@ -35,6 +35,15 @@ let subclass Thing = 1
     ]);
   });
 
+  it("skips declarations inside strings with extended delimiters", () => {
+    const text = `let example = #"One " struct Fake {}"#
+let longer = ##"Quoted "# followed by struct AlsoFake {}"##; struct Screen {}
+`;
+    expect(typeDeclarations(text)).toEqual([
+      { kind: "struct", name: "Screen", swiftName: "Screen", line: 2 },
+    ]);
+  });
+
   it("declares a class renamed with @objc(Name) under that name too, once, on its class line", () => {
     const text = `import UIKit
 
