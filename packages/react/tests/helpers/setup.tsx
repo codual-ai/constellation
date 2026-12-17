@@ -7,11 +7,11 @@ import { type MapSetup, MapSetupProvider } from "../../src/map-setup.js";
  * A layout engine whose layouts never finish, as with a large map. It has only the two calls the canvas makes, so
  * it stands in for the whole engine.
  */
-export const neverDoneEngine = () =>
+export const slowLayoutEngine = () =>
   ({ layout: () => new Promise(() => undefined), terminateWorker: vi.fn() }) as unknown as ELK;
 
 /** A setup for tests: pictures under `/map/`, laid out by `startLayoutEngine`. */
-export const testSetup = (startLayoutEngine: () => ELK = neverDoneEngine): MapSetup => ({
+export const testSetup = (startLayoutEngine: () => ELK = slowLayoutEngine): MapSetup => ({
   pictureUrl: (image) => `/map/${image}`,
   startLayoutEngine,
 });

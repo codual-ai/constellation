@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MapCanvas } from "../src/map-canvas.js";
 import { mapModel } from "../src/map-model.js";
 import { sampleMap, withLaunchScreen } from "./helpers/maps.js";
-import { neverDoneEngine, testSetup, withSetup } from "./helpers/setup.js";
+import { slowLayoutEngine, testSetup, withSetup } from "./helpers/setup.js";
 
 /** Engines started so far; their layouts never finish, as with a large map. */
-const engines: ReturnType<typeof neverDoneEngine>[] = [];
+const engines: ReturnType<typeof slowLayoutEngine>[] = [];
 const wrapper = withSetup(
   testSetup(() => {
-    const engine = neverDoneEngine();
+    const engine = slowLayoutEngine();
     engines.push(engine);
     return engine;
   }),
