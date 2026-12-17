@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { link, map, screen } from "../../../packages/core/tests/helpers/maps.js";
 import { startScreen } from "../src/map-facts.js";
 import { indexMap } from "../src/map-index.js";
-import { MAX_PATHS, mapPaths, pathSummary, pathTitle } from "../src/paths.js";
+import { MAX_PATHS, mapPaths, pathEnd, pathSummary, pathTitle, sharedStart } from "../src/paths.js";
 import { sampleMap } from "./helpers/maps.js";
 
 const pathsOf = (given: ConstellationMap) => mapPaths(indexMap(given), startScreen(given));
@@ -154,5 +154,19 @@ describe("pathTitle and pathSummary", () => {
     expect(pathTitle(long!)).toBe("Home to Detail");
     expect(pathSummary(long!)).toBe("Passes through List.");
     expect(pathSummary(short!)).toBe("One step, with no screens in between.");
+  });
+});
+
+describe("pathEnd and sharedStart", () => {
+  it("names a path by where it ends when every path starts at the same screen", () => {
+    const { paths } = pathsOf(sampleMap());
+    expect(sharedStart(paths)).toBe("Home");
+    expect(pathEnd(paths[1]!)).toBe("Detail");
+  });
+
+  it("has no shared start when paths start at different screens", () => {
+    const [first] = pathsOf(sampleMap()).paths;
+    const elsewhere = { ...first!, screens: [...first!.screens].reverse() };
+    expect(sharedStart([first!, elsewhere])).toBeUndefined();
   });
 });

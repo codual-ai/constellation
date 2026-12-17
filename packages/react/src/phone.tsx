@@ -25,7 +25,7 @@ export function Phone({ image, alt, isSelected = false, isEager = false }: Phone
       draggable={false}
       style={{ aspectRatio: PHONE_ASPECT_RATIO }}
       className={`block w-full rounded-[14%/6.5%] border bg-muted object-cover object-top ${
-        isSelected ? "border-foreground ring-2 ring-foreground/15" : "border-border"
+        isSelected ? "border-foreground ring-2 ring-foreground/40" : "border-border"
       }`}
     />
   );

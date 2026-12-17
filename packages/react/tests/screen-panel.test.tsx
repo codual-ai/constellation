@@ -90,9 +90,8 @@ describe("ScreenPanel", () => {
       "In code: HomeScreen.swift:30",
     );
     expect(within(leadsTo).getByRole("button", { name: /^List/ })).toHaveTextContent("Not found in code");
-    expect(within(panel).getByRole("button", { name: /Tap Back/ })).toHaveTextContent(
-      "Can't be checked against code",
-    );
+    // A link the check can't judge says nothing about the code.
+    expect(within(panel).getByRole("button", { name: /Tap Back/ })).not.toHaveTextContent(/code/);
   });
 
   it("says when no view in the code matched a checked screen", () => {

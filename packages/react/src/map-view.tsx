@@ -2,9 +2,9 @@ import { CappedNote } from "./capped-note.js";
 import { edgeId } from "./graph.js";
 import { type Highlight, MapCanvas } from "./map-canvas.js";
 import type { MapModel } from "./map-model.js";
-import { type MapPath, pathDetail, pathTitle } from "./paths.js";
+import { type MapPath, pathDetail, pathEnd, pathTitle, sharedStart } from "./paths.js";
 import { useKept } from "./use-kept.js";
-import { counted, joinDetails } from "./words.js";
+import { counted } from "./words.js";
 
 interface MapViewProps extends PathMapProps {
   onPathChange: (pathId: string | undefined) => void;
@@ -34,9 +34,14 @@ interface PathListProps {
 /** The whole map and each path through it, to choose from. */
 export function PathList({ model, pathId, onPathChange }: PathListProps) {
   const path = model.paths.find((each) => each.id === pathId);
+  // When every path starts at the same screen, the heading says so once and each path goes by where it ends.
+  const start = sharedStart(model.paths);
+  const title = (each: MapPath) => (start === undefined ? pathTitle(each) : pathEnd(each));
   return (
     <nav aria-label="Paths">
-      <p className="px-2 pt-1 pb-3 text-xs text-muted-foreground">Paths · {model.total}</p>
+      <p className="px-2 pt-1 pb-3 text-xs text-muted-foreground">
+        {start === undefined ? "Paths" : `Paths from ${start}`} · {model.total}
+      </p>
       <ul className="space-y-1">
         <li>
           <PathChoice
@@ -51,8 +56,8 @@ export function PathList({ model, pathId, onPathChange }: PathListProps) {
             <PathChoice
               isChosen={each === path}
               onChoose={() => onPathChange(each.id)}
-              title={pathTitle(each)}
-              detail={joinDetails(["path", pathDetail(each)])}
+              title={title(each)}
+              detail={pathDetail(each)}
             />
           </li>
         ))}
@@ -99,7 +104,7 @@ function PathChoice({ isChosen, onChoose, title, detail }: PathChoiceProps) {
       }`}
     >
       <span className="block text-sm leading-snug">{title}</span>
-      <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground">{detail}</span>
+      <span className="mt-0.5 block text-xs text-muted-foreground">{detail}</span>
     </button>
   );
 }

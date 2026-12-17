@@ -23,7 +23,7 @@ export function PathCard({ path, areas, onShow, onSelect }: PathCardProps) {
   const hidden = path.screens.length - MAX_STEPS;
   return (
     <article aria-labelledby={titleId} className="flex flex-col rounded-xl border border-border bg-card p-5">
-      <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span className="rounded border border-border px-1.5 py-0.5">path</span>
         <span>{joinDetails([path.number, pathDetail(path)])}</span>
       </div>

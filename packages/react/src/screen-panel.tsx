@@ -73,9 +73,7 @@ export function ScreenPanel({ model, screen, onSelect, onClose }: ScreenPanelPro
           >
             {screenLabel(screen)}
           </h2>
-          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-            {screenDetail(screen, areas.get(screen.id))}
-          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{screenDetail(screen, areas.get(screen.id))}</p>
         </div>
         <button
           type="button"
@@ -120,10 +118,7 @@ export function ScreenPanel({ model, screen, onSelect, onClose }: ScreenPanelPro
           <Part title="On paths">
             <ul className="space-y-1 text-sm">
               {onPaths.map((path) => (
-                <li key={path.id}>
-                  <span className="mr-2 font-mono text-[11px] text-muted-foreground">path{path.number}</span>
-                  {pathTitle(path)}
-                </li>
+                <li key={path.id}>{pathTitle(path)}</li>
               ))}
             </ul>
           </Part>
@@ -191,13 +186,22 @@ function ScreenCode({ screen, isChecked }: { screen: Screen; isChecked: boolean 
   );
 }
 
-/** Where the code opens the link, or why it couldn't say, once the map has been checked against the code. */
+/**
+ * Where the code opens the link, or that it wasn't found there, once the map has been checked against the code. A
+ * link the check can't judge says nothing, so the list stays quiet.
+ */
 function LinkCode({ link, byId }: { link: Link; byId: MapModel["byId"] }) {
   const inCode = linkInCode(link, byId);
+  if (link.source) {
+    return (
+      <span className="block text-xs text-muted-foreground">
+        In code: <span className="font-mono">{codeLine(link.source)}</span>
+      </span>
+    );
+  }
+  if (inCode === "not checkable") return null;
   return (
-    <span className="block font-mono text-[11px] text-muted-foreground">
-      {link.source ? `In code: ${codeLine(link.source)}` : upperFirst(LINK_IN_CODE_WORDS[inCode])}
-    </span>
+    <span className="block text-xs text-muted-foreground">{upperFirst(LINK_IN_CODE_WORDS[inCode])}</span>
   );
 }
 

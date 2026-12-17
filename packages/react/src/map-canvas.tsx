@@ -2,6 +2,7 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  type FitViewOptions,
   MarkerType,
   MiniMap,
   type NodeChange,
@@ -10,7 +11,7 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import type { ELK } from "elkjs/lib/elk-api.js";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type MapGraph, mapGraph, type ScreenNode } from "./graph.js";
 import {
   gridPlacement,
@@ -64,6 +65,8 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
         : undefined,
     [mapped, layout, highlight, selectedId],
   );
+  // Opened on a picked screen, the map starts there; otherwise on the path picked out, or the whole map.
+  const [firstFit] = useState(() => fitOn(selectedId, highlight));
   if (layout.kind === "placing" || graph === undefined) return <MapMessage title="Laying out the map…" />;
   return (
     <ReactFlow
@@ -86,7 +89,7 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
       colorMode="system"
       proOptions={{ hideAttribution: true }}
       fitView
-      fitViewOptions={FIT_OPTIONS}
+      fitViewOptions={firstFit}
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
       <Controls position="top-left" orientation="horizontal" showInteractive={false} />
@@ -110,7 +113,7 @@ function CodeLegend() {
   return (
     <Panel
       position="bottom-left"
-      className="flex gap-4 rounded-md border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground"
+      className="flex flex-wrap gap-x-4 gap-y-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground"
     >
       <LegendItem label="In code" />
       <LegendItem label="Not found in code" dashes="4 3" />
@@ -121,7 +124,7 @@ function CodeLegend() {
 
 function LegendItem({ label, dashes }: { label: string; dashes?: string }) {
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
       <svg width="20" height="2" aria-hidden="true">
         <line
           x1="0"
@@ -224,16 +227,26 @@ function FollowFocus({
   screenId: string | undefined;
 }) {
   const flow = useReactFlow<ScreenNode>();
+  // The canvas first fits whatever it opened on (see `firstFit`), so this only follows what changes after.
+  const opening = useRef({ highlight, screenId });
   useEffect(() => {
+    if (highlight === opening.current.highlight) return;
     const nodes = highlight && [...highlight.screens].map((id) => ({ id }));
     flow.fitView({ ...FIT_OPTIONS, duration: PAN_MS, ...(nodes && { nodes }) });
   }, [highlight, flow]);
   useEffect(() => {
     const node = screenId === undefined ? undefined : flow.getNode(screenId);
-    if (node === undefined) return;
+    if (screenId === opening.current.screenId || node === undefined) return;
     const x = node.position.x + (node.width ?? 0) / 2;
     const y = node.position.y + (node.height ?? 0) / 2;
     flow.setCenter(x, y, { zoom: Math.max(flow.getZoom(), 1), duration: PAN_MS });
   }, [screenId, flow]);
   return null;
+}
+
+/** How the canvas first fits its view: on the picked screen, close up, or on the path picked out, or the whole map. */
+function fitOn(screenId: string | undefined, highlight: Highlight | undefined): FitViewOptions {
+  if (screenId !== undefined) return { ...FIT_OPTIONS, nodes: [{ id: screenId }], maxZoom: 1 };
+  if (highlight !== undefined) return { ...FIT_OPTIONS, nodes: [...highlight.screens].map((id) => ({ id })) };
+  return FIT_OPTIONS;
 }

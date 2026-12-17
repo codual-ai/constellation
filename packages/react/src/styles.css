@@ -93,3 +93,14 @@
   fill: var(--muted-foreground);
   font-size: 10px;
 }
+
+/* A narrow map has no room for its overview, which would cover the legend. */
+.react-flow {
+  container-type: inline-size;
+}
+
+@container (max-width: 640px) {
+  .react-flow__minimap {
+    display: none;
+  }
+}
