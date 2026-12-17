@@ -4,6 +4,14 @@ export { type LinkInCode, linkInCode, opensAView } from "./link-in-code.js";
 export { compareText, MAP_FILE, MAP_FOLDER, parseMap, serializeMap } from "./map-file.js";
 export { LOOKS_NEXT_TIME, missingAreas, missingText } from "./missing-words.js";
 export {
+  type ChosenModules,
+  MODULE_NAME_MAX_LENGTH,
+  MODULES_FILE,
+  moduleNameSchema,
+  parseModules,
+  serializeModules,
+} from "./modules-file.js";
+export {
   type CodeCoverage,
   type ConstellationMap,
   type ControllerName,

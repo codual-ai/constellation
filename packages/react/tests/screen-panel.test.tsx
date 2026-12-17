@@ -74,9 +74,9 @@ describe("ScreenPanel", () => {
     expect(within(untried).getByText("Delete")).toBeInTheDocument();
   });
 
-  it("shows the screen's area and element count, the paths it's on, and where its code is", () => {
+  it("shows the screen's module, the paths it's on, and where its code is", () => {
     const { panel } = renderPanel("detail");
-    expect(within(panel).getByText("List · 0 elements")).toBeInTheDocument();
+    expect(listUnder(panel, "Module")).toHaveTextContent(/^List$/);
     expect(within(listUnder(panel, "On paths")).getByText("Home to Detail")).toBeInTheDocument();
     expect(listUnder(panel, "Code")).toHaveTextContent("Not checked against the code yet.");
   });
@@ -127,5 +127,24 @@ describe("ScreenPanel", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     await userEvent.click(within(panel).getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("ScreenPanel essentials", () => {
+  it("shows the module, states, code and APIs, and leaves out the links and paths", () => {
+    const map = sampleMap();
+    const shown = map.screens.find((each) => each.id === "detail")!;
+    render(
+      <ScreenPanel
+        model={mapModel(map)}
+        screen={shown}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        details="essentials"
+      />,
+      { wrapper: withSetup() },
+    );
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((each) => each.textContent);
+    expect(titles).toEqual(["Module", "States", "Code", "APIs"]);
   });
 });

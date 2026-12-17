@@ -11,7 +11,6 @@ import {
   type UnreachedView,
   viewTitle,
 } from "@codual/constellation-core";
-import { counted, joinDetails } from "./words.js";
 
 /** A screen's label for people, when there is a screen. */
 export const labelOf = (screen: Screen | undefined): string | undefined =>
@@ -58,10 +57,6 @@ export const linksInto = (map: ConstellationMap, screenId: string): Link[] =>
 
 export const linksOutOf = (map: ConstellationMap, screenId: string): Link[] =>
   map.links.filter((link) => link.from === screenId);
-
-/** A screen's area and how many elements it has: "Tables · 6 elements". */
-export const screenDetail = (screen: Screen, area: string | undefined) =>
-  joinDetails([area, counted(elements(screen).length, "element")]);
 
 /** Every element exploring recorded on the screen and its overlays. */
 export const elements = (screen: Screen): Tappable[] => [

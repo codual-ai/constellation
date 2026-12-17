@@ -11,14 +11,14 @@ const MAX_STEPS = 5;
 
 interface PathCardProps {
   path: MapPath;
-  areas: MapModel["areas"];
+  modules: MapModel["modules"];
   onShow: () => void;
   /** Opens a screen of the path. */
   onSelect: (screenId: string) => void;
 }
 
 /** One path: what it passes through, its first screens, and each step with what leads on to the next. */
-export function PathCard({ path, areas, onShow, onSelect }: PathCardProps) {
+export function PathCard({ path, modules, onShow, onSelect }: PathCardProps) {
   const titleId = useId();
   const hidden = path.screens.length - MAX_STEPS;
   return (
@@ -50,7 +50,7 @@ export function PathCard({ path, areas, onShow, onSelect }: PathCardProps) {
                 <span className="block text-xs text-muted-foreground">{path.links[index].trigger}</span>
               )}
             </div>
-            <span className="shrink-0 text-xs leading-5 text-muted-foreground">{areas.get(screen.id)}</span>
+            <span className="shrink-0 text-xs leading-5 text-muted-foreground">{modules.get(screen.id)}</span>
           </li>
         ))}
       </ol>
