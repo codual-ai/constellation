@@ -66,6 +66,7 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
         : undefined,
     [mapped, layout, highlight, selectedId],
   );
+  const opening = useMemo(() => firstFit(selectedId, highlight), [selectedId, highlight]);
   if (layout.kind === "placing" || graph === undefined) return <MapMessage title="Laying out the map…" />;
   return (
     <ReactFlow
@@ -89,7 +90,7 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
       colorMode="system"
       proOptions={{ hideAttribution: true }}
       fitView
-      fitViewOptions={firstFit(selectedId, highlight)}
+      fitViewOptions={opening}
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
       <Controls position="top-left" orientation="horizontal" showInteractive={false} />
@@ -227,6 +228,7 @@ function FollowFocus({
   screenId: string | undefined;
 }) {
   const flow = useReactFlow<ScreenNode>();
+  // Neither follows what the canvas opened on, which its first fit already shows, since both start with the layout.
   useOnChange(highlight, (shown) => {
     flow.fitView({ ...FIT_OPTIONS, duration: PAN_MS, ...(shown && { nodes: nodesOf(shown) }) });
   });
