@@ -5,11 +5,25 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.2.0 - 2026-12-17
+
+### Added
+
+- `@codual/constellation/react`: the map page's views for other React apps to show a project's map: the gallery of
+  screens, the paths, the map and a screen's panel, with their stylesheet. Wrap them in a `MapSetupProvider`, which
+  says where pictures load from and starts the layout engine.
+- `@codual/constellation/map`: reads and checks a map file, for programs that use one.
+- CONTRIBUTING shows how to change and test the code check with only Node and pnpm.
+
+### Changed
+
+- The map opens on the screen or path picked, and when every path starts at the same screen, the list says so once
+  and names each path by where it ends.
 
 ### Fixed
 
 - String literals with extended delimiters no longer hide declarations or create false ones during the code check.
+- `import WidgetKit` inside a comment or string no longer hides a file's screen.
 
 ## 0.1.0 - 2026-12-10
 
