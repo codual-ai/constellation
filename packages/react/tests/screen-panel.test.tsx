@@ -7,8 +7,9 @@ import { ScreenPanel } from "../src/screen-panel.js";
 import { checkedMap, sampleMap } from "./helpers/maps.js";
 import { withSetup } from "./helpers/setup.js";
 
+/** Shows the panel for a copy of the screen, as an app holding its own screen objects would pass it. */
 function renderPanel(screenId: string, map: ConstellationMap = sampleMap()) {
-  const shown = map.screens.find((each) => each.id === screenId)!;
+  const shown = { ...map.screens.find((each) => each.id === screenId)! };
   const onSelect = vi.fn();
   const onClose = vi.fn();
   render(<ScreenPanel model={mapModel(map)} screen={shown} onSelect={onSelect} onClose={onClose} />, {

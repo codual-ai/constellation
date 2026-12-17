@@ -1,7 +1,7 @@
 import type { ELK } from "elkjs/lib/elk-api.js";
 import { createContext, type ReactNode, useContext } from "react";
 
-/** What the views need from the app that shows them. */
+/** What the views need from the app that shows them; one that stays the same, such as a constant, since a new one lays the map out again. */
 export interface MapSetup {
   /** The address to load a picture of the map from, given its path in the map, such as `images/<sha-256>.webp`. */
   pictureUrl(image: string): string;

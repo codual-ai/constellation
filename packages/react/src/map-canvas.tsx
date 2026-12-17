@@ -70,6 +70,7 @@ export function MapCanvas({ model, highlight, selectedId, onSelect }: MapCanvasP
   return (
     <ReactFlow
       aria-label="Map of the app's screens"
+      className="constellation-canvas"
       nodes={graph.nodes}
       edges={graph.edges}
       nodeTypes={NODE_TYPES}
@@ -148,7 +149,7 @@ function useLayout(graph: MapGraph): Layout {
   const next = shapeOf(graph);
   const shape = useKept(next, next.key);
   const [layout, setLayout] = useState<Layout>({ kind: "placing" });
-  const setup = useMapSetup();
+  const { startLayoutEngine } = useMapSetup();
   useEffect(() => {
     let isCurrent = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -168,7 +169,7 @@ function useLayout(graph: MapGraph): Layout {
       }
     };
     const place = async () => {
-      engine = setup.startLayoutEngine();
+      engine = startLayoutEngine();
       return placeShape(shape, engine);
     };
     // An engine that can't even start, such as a worker the page may not load, falls back to the grid too.
@@ -182,7 +183,7 @@ function useLayout(graph: MapGraph): Layout {
       isCurrent = false;
       stop();
     };
-  }, [shape, setup]);
+  }, [shape, startLayoutEngine]);
   return layout;
 }
 

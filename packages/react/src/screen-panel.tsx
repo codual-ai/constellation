@@ -37,8 +37,8 @@ export function ScreenPanel({ model, screen, onSelect, onClose }: ScreenPanelPro
   const heading = useRef<HTMLHeadingElement>(null);
   const screenOverlays = overlays(screen);
   const untried = untriedElements(screen);
-  const onPaths = paths.filter((path) => path.screens.includes(screen));
-  const opensHere = screen === firstShown(model);
+  const onPaths = paths.filter((path) => path.screens.some((each) => each.id === screen.id));
+  const opensHere = screen.id === firstShown(model)?.id;
   const isChecked = map.code !== undefined;
 
   // Mounted once per screen (the page keys it by screen), so focus moves here each time a screen opens, and back to
