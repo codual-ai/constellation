@@ -7,11 +7,14 @@ import { dts } from "rolldown-plugin-dts";
 import { z } from "zod";
 
 /**
- * Bundles the `constellation` command into one file, so `@codual/constellation` is the only package to publish, and
- * `@codual/constellation/map`, for programs that read a map, and `@codual/constellation/react`, the map views for
- * React apps, into files of their own with their types. The views bring their UI packages inside them, so installing
- * the command doesn't install them; React stays the host's. Constellation's own workspace packages go into the
- * bundle, read from their source; the packages in `dependencies` stay outside it, installed by npm next to it.
+ * Builds the three parts of `@codual/constellation`, the only package to publish:
+ * - the `constellation` command, in one file;
+ * - `@codual/constellation/map`, for programs that read a map, with its types;
+ * - `@codual/constellation/react`, the map views for React apps, with their types and stylesheet.
+ *
+ * Constellation's own workspace packages go into each bundle, read from their source. The packages in `dependencies`
+ * stay outside, installed by npm next to it. The views also bring their UI packages inside them, so installing the
+ * command doesn't install those, and leave React and the layout engine to the app showing them.
  */
 
 const WORKSPACE_PACKAGE = /^@codual\/constellation-[a-z]+(?:\/|$)/;
@@ -20,12 +23,13 @@ const SOURCE_CONDITION = "source";
 const MAP_PAGE = "../web/dist";
 const VIEWS = "../../packages/react";
 const VIEW_STYLES = `${VIEWS}/src/styles.css`;
+const VIEWS_OUT = "dist/react";
 /** The map canvas's own stylesheet, which the views' stylesheet imports by package name. */
 const CANVAS_STYLES = "@xyflow/react/dist/style.css";
 /**
- * The React bundle's first lines. Bundling drops each module's "use client", so the bundle says it once. And a package
- * inside it, which the map canvas uses, loads React with `require`, which a browser doesn't have: this `require` hands
- * it the host's React, the one package it asks for.
+ * The React bundle's first lines. Bundling drops each module's "use client" (and warns about it, which the build
+ * allows), so the bundle says it once. And a package inside it, which the map canvas uses, loads React with `require`,
+ * which a browser doesn't have: this `require` hands it the host's React, the one package it asks for.
  */
 const VIEWS_BANNER = `"use client";
 import * as hostReact from "react";
@@ -33,15 +37,18 @@ const require = (name) => {
   if (name === "react") return hostReact;
   throw new Error(\`The map views can't load \${name}.\`);
 };`;
-/** React, which the views leave to their host, since there must be one copy of it. */
-const HOST_REACT = /^react(-dom)?(\/|$)/;
+/** What the views leave to the app showing them: React, since there must be one copy of it, and the layout engine. */
+const HOST_PACKAGES = ["react", "react-dom", "elkjs"];
 
 const dependenciesSchema = z.object({ dependencies: z.record(z.string(), z.string()) });
 const { dependencies } = dependenciesSchema.parse(JSON.parse(readFileSync("package.json", "utf8")));
 const installed = Object.keys(dependencies);
 
 const isBuiltin = (id: string) => id.startsWith("node:") || builtinModules.includes(id);
-const isInstalled = (id: string) => installed.some((name) => id === name || id.startsWith(`${name}/`));
+/** Whether `id` is one of `packages` or a file inside one. */
+const isFrom = (packages: readonly string[], id: string) =>
+  packages.some((name) => id === name || id.startsWith(`${name}/`));
+const isInstalled = (id: string) => isFrom(installed, id);
 const isPath = (id: string) => id.startsWith(".") || id.startsWith("\0") || path.isAbsolute(id);
 
 /**
@@ -75,11 +82,14 @@ function copyViewStyles(): Plugin {
     name: "copy-view-styles",
     writeBundle() {
       const fromViews = createRequire(path.resolve(VIEWS, "package.json"));
-      cpSync(fromViews.resolve(CANVAS_STYLES), "dist/react/canvas.css");
+      cpSync(fromViews.resolve(CANVAS_STYLES), path.join(VIEWS_OUT, "canvas.css"));
       const canvasImport = `@import "${CANVAS_STYLES}";`;
       const styles = readFileSync(VIEW_STYLES, "utf8");
       if (!styles.includes(canvasImport)) throw new Error(`${VIEW_STYLES} no longer has ${canvasImport}`);
-      writeFileSync("dist/react/styles.css", styles.replace(canvasImport, '@import "./canvas.css";'));
+      writeFileSync(
+        path.join(VIEWS_OUT, "styles.css"),
+        styles.replace(canvasImport, '@import "./canvas.css";'),
+      );
     },
   };
 }
@@ -92,48 +102,47 @@ function checkViewsLoad(): Plugin {
   return {
     name: "check-views-load",
     async writeBundle() {
-      await import(pathToFileURL(path.resolve("dist/react/index.js")).href);
+      await import(pathToFileURL(path.resolve(VIEWS_OUT, "index.js")).href);
     },
   };
 }
 
-const shared = {
+/** An import nothing resolves, such as a misspelled workspace package, would otherwise only fail when it runs. */
+const failOnUnresolved: RolldownOptions["onLog"] = (level, log, handler) => {
+  if (log.code === "UNRESOLVED_IMPORT") handler("error", log);
+  else handler(level, log);
+};
+
+/** What the command and the map reader share: they run in Node, with only `dependencies` outside them. */
+const nodeEntry = {
+  platform: "node",
+  external: isExternal,
   resolve: { conditionNames: [SOURCE_CONDITION, "import", "node", "default"] },
-  // An import nothing resolves, such as a misspelled workspace package, would only fail when the command starts.
-  onLog(level, log, handler) {
-    if (log.code === "UNRESOLVED_IMPORT") handler("error", log);
-    else handler(level, log);
-  },
+  onLog: failOnUnresolved,
 } satisfies RolldownOptions;
 
 export default defineConfig([
   {
-    ...shared,
+    ...nodeEntry,
     input: "src/cli.ts",
-    platform: "node",
-    external: isExternal,
     plugins: [copyMapPage()],
     output: { dir: "dist", format: "esm", codeSplitting: false, cleanDir: true },
   },
   {
-    ...shared,
+    ...nodeEntry,
     input: "src/map-file.ts",
-    platform: "node",
-    external: isExternal,
     plugins: [dts({ tsconfig: "tsconfig.json" })],
     output: { dir: "dist", format: "esm" },
   },
   {
-    ...shared,
     input: { index: "src/react.ts" },
     platform: "browser",
     // A browser's conditions, so packages give their ES modules, whose unused parts the bundle leaves out.
     resolve: { conditionNames: [SOURCE_CONDITION, "browser", "import", "module", "default"] },
-    // Packages the command installs anyway, such as zod, stay outside too; the layout engine is the host's.
-    external: (id) => HOST_REACT.test(id) || isInstalled(id) || id.startsWith("elkjs"),
-    // Bundling drops each module's "use client"; the bundle says it once, at its top.
+    // Packages the command installs anyway, such as zod, stay outside too.
+    external: (id) => isFrom(HOST_PACKAGES, id) || isInstalled(id),
     onLog(level, log, handler) {
-      if (log.code !== "MODULE_LEVEL_DIRECTIVE") shared.onLog(level, log, handler);
+      if (log.code !== "MODULE_LEVEL_DIRECTIVE") failOnUnresolved(level, log, handler);
     },
     // Its types are read from the built types of the packages it brings in, which `build` makes first.
     plugins: [
@@ -141,6 +150,6 @@ export default defineConfig([
       copyViewStyles(),
       checkViewsLoad(),
     ],
-    output: { dir: "dist/react", format: "esm", banner: VIEWS_BANNER },
+    output: { dir: VIEWS_OUT, format: "esm", banner: VIEWS_BANNER },
   },
 ]);

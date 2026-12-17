@@ -71,10 +71,8 @@ function linkEdge(id: string, links: readonly Link[], byId: MapModel["byId"], is
   const inCode = isChecked ? edgeInCode(links.map((link) => linkInCode(link, byId))) : undefined;
   const triggers = links.map((link) => link.trigger).join(" or ");
   // The arrow's own line shows a link the check can't judge, so its label doesn't say it again.
-  const label =
-    inCode === undefined || inCode === "not checkable"
-      ? triggers
-      : `${triggers} · ${LINK_IN_CODE_WORDS[inCode]}`;
+  const saysInCode = inCode !== undefined && inCode !== "not checkable";
+  const label = saysInCode ? `${triggers} · ${LINK_IN_CODE_WORDS[inCode]}` : triggers;
   return {
     id,
     type: "link",

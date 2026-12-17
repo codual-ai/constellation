@@ -99,8 +99,10 @@ export const pathEnd = (path: MapPath): string => labelOf(path.screens.at(-1)) ?
 
 /** The name of the screen every path starts at, or undefined when they start at different screens. */
 export function sharedStart(paths: readonly MapPath[]): string | undefined {
+  const first = paths[0];
   const starts = new Set(paths.map((path) => path.screens[0]?.id));
-  return starts.size === 1 && paths[0] ? labelOf(paths[0].screens[0]) : undefined;
+  if (first === undefined || starts.size !== 1) return undefined;
+  return labelOf(first.screens[0]);
 }
 
 /**

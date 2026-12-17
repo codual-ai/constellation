@@ -34,6 +34,8 @@
   --xy-controls-button-color: var(--foreground);
   --xy-controls-button-border-color: var(--border);
   --xy-node-boxshadow-selected: none;
+  /* Lets the narrow-map rule below go by the map's own width. */
+  container-type: inline-size;
 }
 
 .react-flow__node:focus-visible {
@@ -95,10 +97,6 @@
 }
 
 /* A narrow map has no room for its overview, which would cover the legend. */
-.react-flow {
-  container-type: inline-size;
-}
-
 @container (max-width: 640px) {
   .react-flow__minimap {
     display: none;
