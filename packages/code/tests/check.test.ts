@@ -178,17 +178,40 @@ describe("checkProject", () => {
   it("leaves a home-screen widget out of the code's screens, since it's never one to explore", async () => {
     const withWidget = await readCode(
       await writeApp({
-        "NotesWidget.swift": `import WidgetKit
+        "ArchiveScreen.swift": `/* Example import:
+import WidgetKit
+*/
+import WidgetKit
 import SwiftUI
 
-struct NotesWidgetView: View {
+struct ArchiveScreen: View {
     var body: some View { Text("Latest note") }
 }
 `,
       }),
     );
-    expect(withWidget.views.map((view) => view.name)).not.toContain("NotesWidgetView");
+    expect([...withWidget.names.values()]).toContain("ArchiveScreen");
+    expect(withWidget.views.map((view) => view.name)).not.toContain("ArchiveScreen");
     expect(withWidget.views.map((view) => view.name)).toContain("SettingsView");
+  });
+
+  it.each([
+    ["a nested block comment", "/* example\n  /* nested */\nimport WidgetKit\n*/"],
+    ["a multiline string", 'let example = """\nimport WidgetKit\n"""'],
+  ])("keeps a screen when WidgetKit is only mentioned in %s", async (_description, nonCode) => {
+    const code = await readCode(
+      await writeApp({
+        "ArchiveScreen.swift": `import SwiftUI
+
+${nonCode}
+
+struct ArchiveScreen: View {
+    var body: some View { Text("Example") }
+}
+`,
+      }),
+    );
+    expect(code.views.map((view) => view.name)).toContain("ArchiveScreen");
   });
 
   it("says plainly when the folder holds no screens", async () => {

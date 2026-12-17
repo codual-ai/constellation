@@ -3,7 +3,7 @@ import path from "node:path";
 import { groupBy, type Opening, openingSchema, type Source } from "@codual/constellation-core";
 import { type AppView, type LayoutNode, readApp, type ScreenRef } from "designlane/read";
 import { declarationEnd } from "./declarations.js";
-import { type Literal, swiftLiterals } from "./literals.js";
+import { type Literal, nonCodeEnd, swiftLiterals } from "./literals.js";
 import { type TextIndex, textIndex } from "./texts.js";
 import { type Declared, findDeclarations } from "./uikit/find-declarations.js";
 
@@ -61,7 +61,7 @@ export async function readCode(folder: string, typeNames: ReadonlySet<string> = 
   const literalsOf = (ref: ScreenRef) => ownLiterals(ref, files.get(ref.file));
   return {
     views: screens
-      .filter((screen) => !isWidget(files.get(screen.file)))
+      .filter((screen) => !files.get(screen.file)?.widget)
       .map((screen) => ({
         id: screen.id,
         name: screen.name,
@@ -79,8 +79,16 @@ export async function readCode(folder: string, typeNames: ReadonlySet<string> = 
 }
 
 /** A home-screen widget's view, in a file that imports WidgetKit: the app's code, but never a screen to explore. */
-const isWidget = (file: ReadFile | undefined) => file !== undefined && WIDGET_IMPORT.test(file.text);
-const WIDGET_IMPORT = /^\s*import\s+WidgetKit\b/m;
+function isWidget(text: string): boolean {
+  const widgetImport = /^[^\S\r\n]*import\s+WidgetKit\b/gm;
+  let at = 0;
+  for (let match = widgetImport.exec(text); match !== null; match = widgetImport.exec(text)) {
+    const { index } = match;
+    while (at < index) at = nonCodeEnd(text, at) ?? at + 1;
+    if (at === index) return true;
+  }
+  return false;
+}
 
 /**
  * The views each screen places directly in its layout, one level down, that are parts of it rather than screens of
@@ -114,6 +122,7 @@ function placedIds(node: LayoutNode, screenId: string): string[] {
 interface ReadFile {
   text: string;
   literals: Literal[];
+  widget: boolean;
 }
 
 /** Each file, read once, with its literals. */
@@ -124,7 +133,11 @@ async function readFiles(app: AppView, files: readonly string[]): Promise<Map<st
       const localized = (app.stringsIn(file, text) ?? []).flatMap((use) =>
         use.kind === "localized" && use.text !== null ? [{ parts: [use.text], line: use.span.line }] : [],
       );
-      const read: ReadFile = { text, literals: [...swiftLiterals(text), ...localized] };
+      const read: ReadFile = {
+        text,
+        literals: [...swiftLiterals(text), ...localized],
+        widget: isWidget(text),
+      };
       return [file, read] as const;
     }),
   );
