@@ -128,6 +128,24 @@ describe("ScreenPanel", () => {
     await userEvent.click(within(panel).getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it("stays open on Escape pressed while typing elsewhere on the page, as in a chat box", async () => {
+    const chat = document.body.appendChild(document.createElement("textarea"));
+    const { onClose } = renderPanel("home");
+    await userEvent.type(chat, "Make it rounder{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    chat.remove();
+  });
+
+  it("still closes on Escape from a checkbox elsewhere on the page", async () => {
+    const box = document.body.appendChild(document.createElement("input"));
+    box.type = "checkbox";
+    const { onClose } = renderPanel("home");
+    box.focus();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    box.remove();
+  });
 });
 
 describe("ScreenPanel essentials", () => {

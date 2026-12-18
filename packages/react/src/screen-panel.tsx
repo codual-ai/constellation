@@ -37,7 +37,10 @@ interface ScreenPanelProps {
   details?: "all" | "essentials";
 }
 
-/** What the map knows about one screen, along the right edge of the area holding it. Escape closes it. */
+/**
+ * What the map knows about one screen, along the right edge of the area holding it. Escape closes it, unless it's
+ * pressed while typing, as in a chat box beside the map, where it belongs to that field.
+ */
 export function ScreenPanel({ model, screen, onSelect, onClose, details = "all" }: ScreenPanelProps) {
   const { map } = model;
   const headingId = useId();
@@ -56,7 +59,8 @@ export function ScreenPanel({ model, screen, onSelect, onClose, details = "all" 
   }, []);
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      // The first in its path, so a field inside another component's shadow root counts too.
+      if (event.key === "Escape" && !isTypingIn(event.composedPath()[0])) onClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -285,4 +289,14 @@ function UntriedList({ elements }: { elements: readonly UntriedElement[] }) {
       ))}
     </ul>
   );
+}
+
+/** Fields that take typing; checkboxes, buttons and the like don't. */
+const TEXT_FIELDS =
+  "textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=url], input[type=tel], input[type=password], input[type=number]";
+
+/** Whether `target` is somewhere to type: a text field, a text area or editable text. */
+function isTypingIn(target: EventTarget | undefined): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.matches(TEXT_FIELDS);
 }
