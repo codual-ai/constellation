@@ -5,6 +5,22 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 - 2026-12-18
+
+### Added
+
+- `@codual/constellation/react`: apps can add their own buttons to each screen's gallery tile and panel, such as
+  "Open in code", through `screenActions` in `MapSetup`.
+- Modules: each screen is in a module, worked out from the map or chosen by a person, kept in
+  `.constellation/modules.json` beside the map. Apps that can save a choice pass `setModule` in `MapSetup`.
+- The gallery can be searched by a screen's name or module and filtered to one module; the path list can be searched.
+- `ScreenPanel` has a shorter `details="essentials"` view: the screen's module, states, code and APIs.
+
+### Changed
+
+- The gallery says when the map was updated ("updated 5 days ago") and shows only each screen's name.
+- A screen whose picture is missing shows as a blank phone.
+
 ## 0.2.0 - 2026-12-17
 
 ### Added
