@@ -7,6 +7,7 @@ import {
   viewTitle,
 } from "@codual/constellation-core";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { CloseIcon } from "./icons.js";
 import {
   codeLine,
   LINK_IN_CODE_WORDS,
@@ -14,31 +15,34 @@ import {
   linksInto,
   linksOutOf,
   overlays,
-  screenDetail,
   screenStates,
   type UntriedElement,
   untriedElements,
 } from "./map-facts.js";
 import { firstShown, type MapModel } from "./map-model.js";
+import { ModuleChoice } from "./module-choice.js";
 import { pathTitle } from "./paths.js";
 import { Phone } from "./phone.js";
+import { ScreenActions } from "./screen-actions.js";
 
 interface ScreenPanelProps {
   model: MapModel;
   screen: Screen;
   onSelect: (screenId: string) => void;
   onClose: () => void;
+  /**
+   * "all" shows everything the map knows, as on the map's own page; "essentials" shows what someone working on the
+   * screen needs: its module, its states and overlays, where it is in the code and the APIs it calls.
+   */
+  details?: "all" | "essentials";
 }
 
-/** Everything the map knows about one screen, along the right edge of the area holding it. Escape closes it. */
-export function ScreenPanel({ model, screen, onSelect, onClose }: ScreenPanelProps) {
-  const { map, byId, areas, paths } = model;
+/** What the map knows about one screen, along the right edge of the area holding it. Escape closes it. */
+export function ScreenPanel({ model, screen, onSelect, onClose, details = "all" }: ScreenPanelProps) {
+  const { map } = model;
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const screenOverlays = overlays(screen);
-  const untried = untriedElements(screen);
-  const onPaths = paths.filter((path) => path.screens.some((each) => each.id === screen.id));
-  const opensHere = screen.id === firstShown(model)?.id;
   const isChecked = map.code !== undefined;
 
   // Mounted once per screen (the page keys it by screen), so focus moves here each time a screen opens, and back to
@@ -73,18 +77,23 @@ export function ScreenPanel({ model, screen, onSelect, onClose }: ScreenPanelPro
           >
             {screenLabel(screen)}
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">{screenDetail(screen, areas.get(screen.id))}</p>
+          <div className="mt-3 empty:hidden">
+            <ScreenActions screen={screen} look="buttons" />
+          </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="-mr-1.5 rounded-md px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="-mt-0.5 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
         >
-          ✕
+          <CloseIcon />
         </button>
       </header>
       <div className="flex-1 space-y-7 overflow-y-auto px-5 py-5">
+        <Part title="Module">
+          <ModuleChoice model={model} screen={screen} />
+        </Part>
         <Part title="States">
           <Pictures screen={screen} states={screenStates(screen)} />
         </Part>
@@ -93,46 +102,72 @@ export function ScreenPanel({ model, screen, onSelect, onClose }: ScreenPanelPro
             <Pictures screen={screen} states={screenOverlays} />
           </Part>
         )}
-        <Part title="Comes from">
-          {opensHere && <p className="mb-1.5 text-sm text-muted-foreground">The app opens here.</p>}
-          <LinkList
-            links={linksInto(map, screen.id)}
-            other={(link) => link.from}
-            byId={byId}
-            isChecked={isChecked}
-            onSelect={onSelect}
-            none={opensHere ? undefined : "No link found to here yet."}
-          />
-        </Part>
-        <Part title="Leads to">
-          <LinkList
-            links={linksOutOf(map, screen.id)}
-            other={(link) => link.to}
-            byId={byId}
-            isChecked={isChecked}
-            onSelect={onSelect}
-            none="No link found from here yet."
-          />
-        </Part>
-        {onPaths.length > 0 && (
-          <Part title="On paths">
-            <ul className="space-y-1 text-sm">
-              {onPaths.map((path) => (
-                <li key={path.id}>{pathTitle(path)}</li>
-              ))}
-            </ul>
-          </Part>
-        )}
-        {untried.length > 0 && (
-          <Part title="Not tried">
-            <UntriedList elements={untried} />
-          </Part>
-        )}
+        {details === "all" && <Connections model={model} screen={screen} onSelect={onSelect} />}
         <Part title="Code">
           <ScreenCode screen={screen} isChecked={isChecked} />
         </Part>
+        {details === "essentials" && (
+          <Part title="APIs">
+            {/* Kept for the APIs exploring will record for each screen; until then, there are none to list. */}
+            <p className="text-sm text-muted-foreground">None recorded yet.</p>
+          </Part>
+        )}
       </div>
     </section>
+  );
+}
+
+interface ConnectionsProps {
+  model: MapModel;
+  screen: Screen;
+  onSelect: (screenId: string) => void;
+}
+
+/** How the screen joins the rest of the app: what leads here and on from here, its paths, and what wasn't tried. */
+function Connections({ model, screen, onSelect }: ConnectionsProps) {
+  const { map, byId, paths } = model;
+  const untried = untriedElements(screen);
+  const onPaths = paths.filter((path) => path.screens.some((each) => each.id === screen.id));
+  const opensHere = screen.id === firstShown(model)?.id;
+  const isChecked = map.code !== undefined;
+  return (
+    <>
+      <Part title="Comes from">
+        {opensHere && <p className="mb-1.5 text-sm text-muted-foreground">The app opens here.</p>}
+        <LinkList
+          links={linksInto(map, screen.id)}
+          other={(link) => link.from}
+          byId={byId}
+          isChecked={isChecked}
+          onSelect={onSelect}
+          none={opensHere ? undefined : "No link found to here yet."}
+        />
+      </Part>
+      <Part title="Leads to">
+        <LinkList
+          links={linksOutOf(map, screen.id)}
+          other={(link) => link.to}
+          byId={byId}
+          isChecked={isChecked}
+          onSelect={onSelect}
+          none="No link found from here yet."
+        />
+      </Part>
+      {onPaths.length > 0 && (
+        <Part title="On paths">
+          <ul className="space-y-1 text-sm">
+            {onPaths.map((path) => (
+              <li key={path.id}>{pathTitle(path)}</li>
+            ))}
+          </ul>
+        </Part>
+      )}
+      {untried.length > 0 && (
+        <Part title="Not tried">
+          <UntriedList elements={untried} />
+        </Part>
+      )}
+    </>
   );
 }
 

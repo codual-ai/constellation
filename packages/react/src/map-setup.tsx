@@ -1,5 +1,7 @@
+import type { Screen } from "@codual/constellation-core";
 import type { ELK } from "elkjs/lib/elk-api.js";
 import { createContext, type ReactNode, useContext } from "react";
+import type { ScreenAction } from "./screen-actions.js";
 
 /** What the views need from the app that shows them. */
 export interface MapSetup {
@@ -11,6 +13,10 @@ export interface MapSetup {
    * a constant: a new one lays the map out again.
    */
   startLayoutEngine(): ELK;
+  /** What the app can do with a screen, shown on its gallery tile and in its panel; nothing when left out. */
+  screenActions?(screen: Screen): readonly ScreenAction[];
+  /** Saves the module a person chose for a screen; left out, modules can't be chosen. */
+  setModule?(screenId: string, module: string): void;
 }
 
 const MapSetupContext = createContext<MapSetup | undefined>(undefined);

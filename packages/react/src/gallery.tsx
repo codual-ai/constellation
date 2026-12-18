@@ -1,18 +1,18 @@
 import { LOOKS_NEXT_TIME, missingText, type Screen, screenLabel } from "@codual/constellation-core";
 import { type ReactNode, useEffect } from "react";
 import { CappedNote } from "./capped-note.js";
-import { coverState, exploredAt, screenDetail } from "./map-facts.js";
+import { coverState, exploredAt } from "./map-facts.js";
 import type { MapModel } from "./map-model.js";
 import { NotReached } from "./not-reached.js";
 import { PathCard } from "./path-card.js";
 import { Phone } from "./phone.js";
+import { ScreenActions } from "./screen-actions.js";
 import { screenAnchor } from "./screen-anchor.js";
-import { counted } from "./words.js";
+import { isSearch, noMatchingPaths, shownPaths, shownScreens } from "./search.js";
+import { counted, timeAgo } from "./words.js";
 
 /** How many of the missing screens' areas the closed line names; opening it lists every screen. */
 const SHOWN_AREAS = 5;
-
-const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 interface GalleryProps {
   model: MapModel;
@@ -20,11 +20,25 @@ interface GalleryProps {
   onShowPath: (pathId: string) => void;
   /** Opens a screen, from its picture or a path's steps. */
   onSelect: (screenId: string) => void;
+  /** Shows only this module's screens, and no paths, which run across modules; undefined shows the whole app. */
+  module?: string | undefined;
+  /** Shows only the screens and paths it matches, by a screen's name or module; empty shows them all. */
+  query?: string;
 }
 
-/** Every screen as a large picture, nearest the start first, then the main paths through the app. */
-export function Gallery({ model, selectedId, onShowPath, onSelect }: GalleryProps) {
-  const { map, areas, paths, total } = model;
+/**
+ * The screens of the app, or of one module, that match the search, as large pictures nearest the start first; then,
+ * for the whole app, the paths through them.
+ */
+export function Gallery({ model, selectedId, onShowPath, onSelect, module, query = "" }: GalleryProps) {
+  const { map, total } = model;
+  const isSearching = isSearch(query);
+  const isWholeApp = module === undefined && !isSearching;
+  const screens = shownScreens(model, module, query);
+  const paths = shownPaths(model, query);
+  const noPathsMessage = isSearching
+    ? noMatchingPaths(query)
+    : "No paths yet: nothing leads on from the start screen.";
   const explored = exploredAt(map);
 
   // A screen opened from elsewhere, such as the panel or the page's address, scrolls into view.
@@ -42,15 +56,16 @@ export function Gallery({ model, selectedId, onShowPath, onSelect }: GalleryProp
       <div className="mx-auto max-w-[1320px] space-y-16 px-8 py-10">
         <section aria-labelledby="screens-title">
           <SectionTitle id="screens-title" title="Screens">
-            {counted(map.screens.length, "screen")} found in {map.app.name}
-            {explored && ` · explored ${WHEN.format(explored)}`}
+            {isSearching
+              ? `${counted(screens.length, "screen")} match “${query.trim()}”`
+              : `${counted(screens.length, "screen")} found in ${module ?? map.app.name}`}
+            {!isSearching && explored && ` · updated ${timeAgo(explored)}`}
           </SectionTitle>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] gap-x-6 gap-y-10">
-            {model.order.map((screen) => (
+            {screens.map((screen) => (
               <li key={screen.id} id={screenAnchor(screen.id)} className="scroll-m-6">
                 <ScreenTile
                   screen={screen}
-                  area={areas.get(screen.id)}
                   isSelected={screen.id === selectedId}
                   onSelect={() => onSelect(screen.id)}
                 />
@@ -58,7 +73,7 @@ export function Gallery({ model, selectedId, onShowPath, onSelect }: GalleryProp
             ))}
           </ul>
         </section>
-        {map.code && map.code.unreached.length > 0 && (
+        {isWholeApp && map.code && map.code.unreached.length > 0 && (
           <section aria-label="Not on the map yet">
             <details className="rounded-lg border border-dashed border-border p-4">
               <summary className="cursor-pointer text-sm font-medium">
@@ -71,29 +86,29 @@ export function Gallery({ model, selectedId, onShowPath, onSelect }: GalleryProp
             </details>
           </section>
         )}
-        <section aria-labelledby="paths-title">
-          <SectionTitle id="paths-title" title="Paths">
-            Ways from the start screen to where each part of the app ends, shortest first.
-          </SectionTitle>
-          {paths.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No paths yet: nothing leads on from the start screen.
-            </p>
-          ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-4">
-              {paths.map((path) => (
-                <PathCard
-                  key={path.id}
-                  path={path}
-                  areas={areas}
-                  onShow={() => onShowPath(path.id)}
-                  onSelect={openStep}
-                />
-              ))}
-            </div>
-          )}
-          <CappedNote shown={paths} total={total} />
-        </section>
+        {module === undefined && (
+          <section aria-labelledby="paths-title">
+            <SectionTitle id="paths-title" title="Paths">
+              Ways from the start screen to where each part of the app ends, shortest first.
+            </SectionTitle>
+            {paths.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{noPathsMessage}</p>
+            ) : (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-4">
+                {paths.map((path) => (
+                  <PathCard
+                    key={path.id}
+                    path={path}
+                    modules={model.modules}
+                    onShow={() => onShowPath(path.id)}
+                    onSelect={openStep}
+                  />
+                ))}
+              </div>
+            )}
+            <CappedNote listed={model.paths.length} total={total} isSearching={isSearching} />
+          </section>
+        )}
       </div>
     </div>
   );
@@ -115,29 +130,32 @@ function SectionTitle({ id, title, children }: { id: string; title: string; chil
 
 interface ScreenTileProps {
   screen: Screen;
-  area: string | undefined;
   isSelected: boolean;
   onSelect: () => void;
 }
 
-function ScreenTile({ screen, area, isSelected, onSelect }: ScreenTileProps) {
+function ScreenTile({ screen, isSelected, onSelect }: ScreenTileProps) {
   const more = screen.states.length - 1;
-  const details = screenDetail(screen, area);
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-current={isSelected ? "true" : undefined}
-      className="group block w-full text-left"
-    >
-      <Phone image={coverState(screen).image} alt="" isSelected={isSelected} />
-      <span className="mt-3 flex items-baseline justify-between gap-2">
-        <span className="truncate text-sm font-medium group-hover:underline">{screenLabel(screen)}</span>
-        {more > 0 && (
-          <span className="shrink-0 text-[11px] text-muted-foreground">+{counted(more, "state")}</span>
-        )}
-      </span>
-      <span className="block text-xs text-muted-foreground">{details}</span>
-    </button>
+    <div className="group/tile relative">
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={isSelected ? "true" : undefined}
+        className="group block w-full text-left"
+      >
+        <Phone image={coverState(screen).image} alt="" isSelected={isSelected} />
+        <span className="mt-3 flex items-baseline justify-between gap-2">
+          <span className="truncate text-sm font-medium group-hover:underline">{screenLabel(screen)}</span>
+          {more > 0 && (
+            <span className="shrink-0 text-[11px] text-muted-foreground">+{counted(more, "state")}</span>
+          )}
+        </span>
+      </button>
+      {/* Beside the tile's button rather than in it, since a button can't hold buttons; over its phone's top corner. */}
+      <div className="pointer-events-none absolute top-2.5 right-2.5 opacity-0 transition-opacity group-focus-within/tile:pointer-events-auto group-focus-within/tile:opacity-100 group-hover/tile:pointer-events-auto group-hover/tile:opacity-100">
+        <ScreenActions screen={screen} look="icons" />
+      </div>
+    </div>
   );
 }

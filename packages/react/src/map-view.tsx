@@ -3,6 +3,7 @@ import { edgeId } from "./graph.js";
 import { type Highlight, MapCanvas } from "./map-canvas.js";
 import type { MapModel } from "./map-model.js";
 import { type MapPath, pathDetail, pathEnd, pathTitle, sharedStart } from "./paths.js";
+import { isSearch, noMatchingPaths, shownPaths } from "./search.js";
 import { useKept } from "./use-kept.js";
 import { counted } from "./words.js";
 
@@ -29,10 +30,14 @@ interface PathListProps {
   /** The chosen path, or undefined for the whole map. */
   pathId: string | undefined;
   onPathChange: (pathId: string | undefined) => void;
+  /** Lists only the paths through a screen it matches, by name or module; empty lists them all. */
+  query?: string;
 }
 
 /** The whole map and each path through it, to choose from. */
-export function PathList({ model, pathId, onPathChange }: PathListProps) {
+export function PathList({ model, pathId, onPathChange, query = "" }: PathListProps) {
+  const isSearching = isSearch(query);
+  const shown = shownPaths(model, query);
   const path = model.paths.find((each) => each.id === pathId);
   // When every path starts at the same screen, the heading says so once and each path goes by where it ends.
   const start = sharedStart(model.paths);
@@ -51,7 +56,7 @@ export function PathList({ model, pathId, onPathChange }: PathListProps) {
             detail={counted(model.map.screens.length, "screen")}
           />
         </li>
-        {model.paths.map((each) => (
+        {shown.map((each) => (
           <li key={each.id}>
             <PathChoice
               isChosen={each === path}
@@ -62,7 +67,10 @@ export function PathList({ model, pathId, onPathChange }: PathListProps) {
           </li>
         ))}
       </ul>
-      <CappedNote shown={model.paths} total={model.total} />
+      {isSearching && shown.length === 0 && (
+        <p className="px-2 pt-2 text-xs text-muted-foreground">{noMatchingPaths(query)}</p>
+      )}
+      <CappedNote listed={model.paths.length} total={model.total} isSearching={isSearching} />
     </nav>
   );
 }

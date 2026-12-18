@@ -1,0 +1,34 @@
+import { type Screen, screenLabel } from "@codual/constellation-core";
+import type { MapModel } from "./map-model.js";
+import type { MapPath } from "./paths.js";
+
+/** Whether `query` searches for anything; an empty or blank one shows everything. */
+export const isSearch = (query: string) => query.trim() !== "";
+
+/** Whether a screen's name or module has every one of `words`, which are in lowercase. */
+function hasEveryWord(model: MapModel, screen: Screen, words: readonly string[]): boolean {
+  const text = `${screenLabel(screen)} ${model.modules.get(screen.id) ?? ""}`.toLowerCase();
+  return words.every((word) => text.includes(word));
+}
+
+/** The words of a search, in lowercase: each must be found for a screen to match. */
+const wordsOf = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
+
+/** The screens in `module`, or in every module when it's undefined, that `query` matches, in the map's order. */
+export function shownScreens(model: MapModel, module: string | undefined, query: string): Screen[] {
+  const words = wordsOf(query);
+  return model.order.filter(
+    (screen) =>
+      (module === undefined || model.modules.get(screen.id) === module) && hasEveryWord(model, screen, words),
+  );
+}
+
+/** The listed paths through a screen `query` matches; paths past the listed ones aren't searched. */
+export function shownPaths(model: MapModel, query: string): MapPath[] {
+  if (!isSearch(query)) return model.paths;
+  const words = wordsOf(query);
+  return model.paths.filter((path) => path.screens.some((screen) => hasEveryWord(model, screen, words)));
+}
+
+/** What's said when no path goes through a screen `query` matches. */
+export const noMatchingPaths = (query: string) => `No paths go through a screen matching “${query.trim()}”.`;

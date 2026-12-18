@@ -13,5 +13,6 @@ export {
   mapModel,
   PathList,
   PathMap,
+  type ScreenAction,
   ScreenPanel,
 } from "@codual/constellation-react";
