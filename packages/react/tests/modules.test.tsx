@@ -85,4 +85,30 @@ describe("modules", () => {
     await userEvent.tab();
     expect(screen.getByRole("button", { name: "Module: List" })).toHaveFocus();
   });
+
+  it("renames the module it was asked to, even if the screen moves to another meanwhile", async () => {
+    const renameModule = vi.fn();
+    const panel = (modules: Record<string, string>) => {
+      const model = mapModel(sampleMap(), { modules: { modules, renamed: {} } });
+      return (
+        <ScreenPanel model={model} screen={model.byId.get("detail")!} onSelect={vi.fn()} onClose={vi.fn()} />
+      );
+    };
+    const { rerender } = render(panel({}), {
+      wrapper: withSetup({ ...testSetup(), setModule: vi.fn(), renameModule }),
+    });
+    const startRenaming = async (module: string) => {
+      await userEvent.click(screen.getByRole("button", { name: `Module: ${module}` }));
+      await userEvent.click(screen.getByRole("menuitem", { name: `Rename “${module}”…` }));
+    };
+    await startRenaming("List");
+    rerender(panel({ detail: "Home" }));
+    await userEvent.tab();
+    expect(renameModule).not.toHaveBeenCalled();
+    rerender(panel({}));
+    await startRenaming("List");
+    rerender(panel({ detail: "Home" }));
+    await userEvent.keyboard("Reading{Enter}");
+    expect(renameModule).toHaveBeenCalledExactlyOnceWith("List", "Reading");
+  });
 });

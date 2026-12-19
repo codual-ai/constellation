@@ -25,7 +25,9 @@ export function NameField({
   onClear = onCancel,
   returnTo,
 }: NameFieldProps) {
-  const [name, setName] = useState(current);
+  // The name it opened with: the field can stay open while the map is read again with another.
+  const [opened] = useState(current);
+  const [name, setName] = useState(opened);
   // Closing the field can also blur it, which isn't a second answer.
   const isDone = useRef(false);
   const finish = (answer: () => void) => {
@@ -34,9 +36,10 @@ export function NameField({
     answer();
   };
   const save = () => {
-    const parsed = shortNameSchema.safeParse(name);
+    if (name === opened) return onCancel();
     if (name.trim() === "") return onClear();
-    if (!parsed.success || parsed.data === current) return onCancel();
+    const parsed = shortNameSchema.safeParse(name);
+    if (!parsed.success) return onCancel();
     onSave(parsed.data);
   };
   return (
@@ -46,7 +49,7 @@ export function NameField({
       autoFocus
       value={name}
       placeholder={placeholder}
-      maxLength={Math.max(NAME_MAX_LENGTH, current.length)}
+      maxLength={Math.max(NAME_MAX_LENGTH, opened.length)}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => setName(event.target.value)}
       onKeyDown={(event) => {

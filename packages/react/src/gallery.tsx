@@ -186,6 +186,7 @@ function ScreenTile({ screen, isSelected, onSelect }: ScreenTileProps) {
         <Menu
           opener={picture}
           onClose={() => setMenuAt(undefined)}
+          closesOnScroll
           className="fixed w-40"
           // Kept inside the window when opened near its right or bottom edge.
           style={{ left: `min(${menuAt.x}px, 100vw - 11rem)`, top: `min(${menuAt.y}px, 100vh - 4rem)` }}

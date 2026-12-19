@@ -4,6 +4,8 @@ interface MenuProps {
   /** What opened it: focus goes back there when it closes, and pressing it isn't a click outside. */
   opener: RefObject<HTMLElement | null>;
   onClose: () => void;
+  /** Whether scrolling closes it: for one fixed in the window, which would stay behind as the page moves. */
+  closesOnScroll?: boolean;
   className: string;
   style?: CSSProperties;
   children: ReactNode;
@@ -11,9 +13,9 @@ interface MenuProps {
 
 /**
  * A menu of `MenuItem`s that opens on the current one, or else the first. Arrow keys move through it, and Escape, Tab,
- * a choice, a click outside or scrolling what's under it closes it.
+ * a choice or a click outside closes it.
  */
-export function Menu({ opener, onClose, className, style, children }: MenuProps) {
+export function Menu({ opener, onClose, closesOnScroll = false, className, style, children }: MenuProps) {
   const menu = useRef<HTMLDivElement>(null);
   const close = () => {
     opener.current?.focus();
@@ -30,12 +32,12 @@ export function Menu({ opener, onClose, className, style, children }: MenuProps)
     current?.focus();
     const onOutside = (event: Event) => closeOutside(event);
     document.addEventListener("pointerdown", onOutside);
-    document.addEventListener("scroll", onOutside, true);
+    if (closesOnScroll) document.addEventListener("scroll", onOutside, true);
     return () => {
       document.removeEventListener("pointerdown", onOutside);
       document.removeEventListener("scroll", onOutside, true);
     };
-  }, []);
+  }, [closesOnScroll]);
   return (
     <div
       ref={menu}
