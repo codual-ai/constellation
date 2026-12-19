@@ -5,7 +5,7 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.4.0 - 2026-12-19
 
 ### Added
 
@@ -18,6 +18,10 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 - `mapModel` takes the chosen modules and the screens' names together, as `{ modules, names }`, and `parseModules`
   also returns the modules' new names.
 - Leaving the field for a new module's name saves it; Escape still cancels.
+
+### Fixed
+
+- Escape while typing in a field no longer closes the screen's panel.
 
 ## 0.3.0 - 2026-12-18
 
