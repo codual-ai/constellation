@@ -10,11 +10,27 @@ import { testSetup, withSetup } from "./helpers/setup.js";
 describe("modules", () => {
   it("takes a person's choice over the area the map works out, and lists every module once", () => {
     const worked = mapModel(sampleMap());
-    const chosen = mapModel(sampleMap(), { detail: "Reading" });
+    const chosen = mapModel(sampleMap(), { modules: { modules: { detail: "Reading" }, renamed: {} } });
     expect(worked.modules.get("detail")).toBe("List");
     expect(chosen.modules.get("detail")).toBe("Reading");
     expect(chosen.moduleNames).toContain("Reading");
     expect(new Set(chosen.moduleNames).size).toBe(chosen.moduleNames.length);
+  });
+
+  it("shows a renamed module for every screen in it", () => {
+    const model = mapModel(sampleMap(), { modules: { modules: {}, renamed: { List: "Reading" } } });
+    expect(model.modules.get("list")).toBe("Reading");
+    expect(model.modules.get("detail")).toBe("Reading");
+    expect(model.moduleNames).not.toContain("List");
+  });
+
+  it("still offers a module once its only screen has moved out, under its new name if it has one", () => {
+    const moved = { modules: { settings: "Home" }, renamed: {} };
+    expect(mapModel(sampleMap(), { modules: moved }).moduleNames).not.toContain("Settings");
+    expect(mapModel(sampleMap(), { modules: moved }).moduleChoices).toContain("Settings");
+    const renamed = mapModel(sampleMap(), { modules: { ...moved, renamed: { Settings: "Options" } } });
+    expect(renamed.moduleChoices).toContain("Options");
+    expect(renamed.moduleChoices).not.toContain("Settings");
   });
 
   it("shows only one module's screens in the gallery, and no paths", () => {
@@ -51,5 +67,22 @@ describe("modules", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "New module…" }));
     await userEvent.type(screen.getByRole("textbox", { name: "New module's name" }), "Reading{Enter}");
     expect(setModule).toHaveBeenLastCalledWith("detail", "Reading");
+  });
+
+  it("renames the screen's module from its menu, when the app can save it", async () => {
+    const renameModule = vi.fn();
+    const map = sampleMap();
+    const shown = map.screens.find((each) => each.id === "detail")!;
+    render(<ScreenPanel model={mapModel(map)} screen={shown} onSelect={vi.fn()} onClose={vi.fn()} />, {
+      wrapper: withSetup({ ...testSetup(), setModule: vi.fn(), renameModule }),
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Module: List" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename “List”…" }));
+    expect(screen.getByRole("textbox", { name: "Module's name" })).toHaveValue("List");
+    await userEvent.keyboard("Reading{Enter}");
+    expect(renameModule).toHaveBeenCalledExactlyOnceWith("List", "Reading");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Module: List" })).toHaveFocus();
   });
 });

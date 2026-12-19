@@ -4,7 +4,7 @@
 export { Gallery } from "./gallery.js";
 export { elements } from "./map-facts.js";
 export { MapMessage } from "./map-message.js";
-export { type MapModel, mapModel } from "./map-model.js";
+export { type MapChoices, type MapModel, mapModel } from "./map-model.js";
 export { type MapSetup, MapSetupProvider } from "./map-setup.js";
 export { MapView, PathList, PathMap } from "./map-view.js";
 export type { ScreenAction } from "./screen-actions.js";

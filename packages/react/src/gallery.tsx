@@ -1,13 +1,16 @@
 import { LOOKS_NEXT_TIME, missingText, type Screen, screenLabel } from "@codual/constellation-core";
-import { type ReactNode, useEffect } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { CappedNote } from "./capped-note.js";
 import { coverState, exploredAt } from "./map-facts.js";
 import type { MapModel } from "./map-model.js";
+import { useMapSetup } from "./map-setup.js";
+import { Menu, MenuItem } from "./menu.js";
 import { NotReached } from "./not-reached.js";
 import { PathCard } from "./path-card.js";
 import { Phone } from "./phone.js";
 import { ScreenActions } from "./screen-actions.js";
 import { screenAnchor } from "./screen-anchor.js";
+import { ScreenNameField } from "./screen-name-field.js";
 import { isSearch, noMatchingPaths, shownPaths, shownScreens } from "./search.js";
 import { counted, timeAgo } from "./words.js";
 
@@ -135,23 +138,61 @@ interface ScreenTileProps {
 }
 
 function ScreenTile({ screen, isSelected, onSelect }: ScreenTileProps) {
+  const { renameScreen } = useMapSetup();
+  const picture = useRef<HTMLButtonElement>(null);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
+  const [isRenaming, setRenaming] = useState(false);
   const more = screen.states.length - 1;
+  const openMenu = (event: MouseEvent) => {
+    event.preventDefault();
+    setMenuAt({ x: event.clientX, y: event.clientY });
+  };
   return (
     <div className="group/tile relative">
       <button
+        ref={picture}
         type="button"
-        onClick={onSelect}
+        onClick={() => {
+          setMenuAt(undefined);
+          onSelect();
+        }}
+        onContextMenu={renameScreen && openMenu}
+        aria-label={isRenaming ? screenLabel(screen) : undefined}
         aria-current={isSelected ? "true" : undefined}
         className="group block w-full text-left"
       >
         <Phone image={coverState(screen).image} alt="" isSelected={isSelected} />
-        <span className="mt-3 flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-medium group-hover:underline">{screenLabel(screen)}</span>
-          {more > 0 && (
-            <span className="shrink-0 text-[11px] text-muted-foreground">+{counted(more, "state")}</span>
-          )}
-        </span>
+        {!isRenaming && (
+          <span className="mt-3 flex items-baseline justify-between gap-2">
+            <span className="truncate text-sm font-medium group-hover:underline">{screenLabel(screen)}</span>
+            {more > 0 && (
+              <span className="shrink-0 text-[11px] text-muted-foreground">+{counted(more, "state")}</span>
+            )}
+          </span>
+        )}
       </button>
+      {isRenaming && renameScreen && (
+        // As tall as the name it stands in for, so nothing below moves.
+        <div className="mt-1.5 -mb-2">
+          <ScreenNameField
+            screen={screen}
+            onRename={renameScreen}
+            onDone={() => setRenaming(false)}
+            returnTo={picture}
+          />
+        </div>
+      )}
+      {menuAt && (
+        <Menu
+          opener={picture}
+          onClose={() => setMenuAt(undefined)}
+          className="fixed w-40"
+          // Kept inside the window when opened near its right or bottom edge.
+          style={{ left: `min(${menuAt.x}px, 100vw - 11rem)`, top: `min(${menuAt.y}px, 100vh - 4rem)` }}
+        >
+          <MenuItem onChoose={() => setRenaming(true)}>Rename</MenuItem>
+        </Menu>
+      )}
       {/* Beside the tile's button rather than in it, since a button can't hold buttons; over its phone's top corner. */}
       <div className="pointer-events-none absolute top-2.5 right-2.5 opacity-0 transition-opacity group-focus-within/tile:pointer-events-auto group-focus-within/tile:opacity-100 group-hover/tile:pointer-events-auto group-hover/tile:opacity-100">
         <ScreenActions screen={screen} look="icons" />

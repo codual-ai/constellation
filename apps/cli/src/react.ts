@@ -7,6 +7,7 @@
 export { type ConstellationMap, type Screen, screenLabel } from "@codual/constellation-core";
 export {
   Gallery,
+  type MapChoices,
   type MapModel,
   type MapSetup,
   MapSetupProvider,

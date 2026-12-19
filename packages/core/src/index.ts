@@ -5,12 +5,13 @@ export { compareText, MAP_FILE, MAP_FOLDER, parseMap, serializeMap } from "./map
 export { LOOKS_NEXT_TIME, missingAreas, missingText } from "./missing-words.js";
 export {
   type ChosenModules,
-  MODULE_NAME_MAX_LENGTH,
   MODULES_FILE,
-  moduleNameSchema,
+  NO_CHOSEN_MODULES,
   parseModules,
+  renameModule,
   serializeModules,
 } from "./modules-file.js";
+export { NAMES_FILE, parseNames, renameScreen, type ScreenNames, serializeNames } from "./names-file.js";
 export {
   type CodeCoverage,
   type ConstellationMap,
@@ -46,3 +47,4 @@ export {
 } from "./schema.js";
 export { screenLabel } from "./screen-label.js";
 export { oneScreenPerView } from "./screens-by-view.js";
+export { NAME_MAX_LENGTH, shortNameSchema } from "./short-name.js";

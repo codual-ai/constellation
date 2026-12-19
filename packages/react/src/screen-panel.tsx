@@ -6,8 +6,8 @@ import {
   screenLabel,
   viewTitle,
 } from "@codual/constellation-core";
-import { type ReactNode, useEffect, useId, useRef } from "react";
-import { CloseIcon } from "./icons.js";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { CloseIcon, PencilIcon } from "./icons.js";
 import {
   codeLine,
   LINK_IN_CODE_WORDS,
@@ -20,10 +20,12 @@ import {
   untriedElements,
 } from "./map-facts.js";
 import { firstShown, type MapModel } from "./map-model.js";
+import { useMapSetup } from "./map-setup.js";
 import { ModuleChoice } from "./module-choice.js";
 import { pathTitle } from "./paths.js";
 import { Phone } from "./phone.js";
 import { ScreenActions } from "./screen-actions.js";
+import { ScreenNameField } from "./screen-name-field.js";
 
 interface ScreenPanelProps {
   model: MapModel;
@@ -43,6 +45,8 @@ interface ScreenPanelProps {
  */
 export function ScreenPanel({ model, screen, onSelect, onClose, details = "all" }: ScreenPanelProps) {
   const { map } = model;
+  const { renameScreen } = useMapSetup();
+  const [isRenaming, setRenaming] = useState(false);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const screenOverlays = overlays(screen);
@@ -72,15 +76,38 @@ export function ScreenPanel({ model, screen, onSelect, onClose, details = "all" 
       className="absolute inset-y-0 right-0 z-10 flex w-[420px] max-w-full flex-col border-l border-border bg-background"
     >
       <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-        <div className="min-w-0">
-          <h2
-            id={headingId}
-            ref={heading}
-            tabIndex={-1}
-            className="truncate text-base font-semibold outline-none"
-          >
-            {screenLabel(screen)}
-          </h2>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <h2
+              id={headingId}
+              ref={heading}
+              tabIndex={-1}
+              className={isRenaming ? "sr-only" : "truncate text-base font-semibold outline-none"}
+            >
+              {screenLabel(screen)}
+            </h2>
+            {renameScreen && !isRenaming && (
+              <button
+                type="button"
+                onClick={() => setRenaming(true)}
+                aria-label="Rename screen"
+                className="grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <PencilIcon />
+              </button>
+            )}
+          </div>
+          {renameScreen && isRenaming && (
+            // As tall as the name it stands in for, so nothing below moves.
+            <div className="-my-[5px]">
+              <ScreenNameField
+                screen={screen}
+                onRename={renameScreen}
+                onDone={() => setRenaming(false)}
+                returnTo={heading}
+              />
+            </div>
+          )}
           <div className="mt-3 empty:hidden">
             <ScreenActions screen={screen} look="buttons" />
           </div>
