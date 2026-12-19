@@ -5,6 +5,20 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Screens and modules can be renamed: right-click a screen in the gallery or use the pencil in its panel, and rename a
+  module from its menu. Names are kept beside the map, in `.constellation/names.json` and `modules.json`. Apps that
+  can save them pass `renameScreen` and `renameModule` in `MapSetup`.
+
+### Changed
+
+- `mapModel` takes the chosen modules and the screens' names together, as `{ modules, names }`, and `parseModules`
+  also returns the modules' new names.
+- Leaving the field for a new module's name saves it; Escape still cancels.
+
 ## 0.3.0 - 2026-12-18
 
 ### Added

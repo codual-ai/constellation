@@ -40,7 +40,7 @@ describe("search", () => {
 
 describe("shownScreens and shownPaths", () => {
   it("match by every word of a screen's name or module, and keep only paths through a match", () => {
-    const model = mapModel(sampleMap(), { detail: "Reading room" });
+    const model = mapModel(sampleMap(), { modules: { modules: { detail: "Reading room" }, renamed: {} } });
     expect(shownScreens(model, undefined, "reading ROOM").map((each) => each.id)).toEqual(["detail"]);
     expect(shownScreens(model, undefined, "reading kitchen")).toEqual([]);
     const through = shownPaths(model, "reading room");

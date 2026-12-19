@@ -17,6 +17,10 @@ export interface MapSetup {
   screenActions?(screen: Screen): readonly ScreenAction[];
   /** Saves the module a person chose for a screen; left out, modules can't be chosen. */
   setModule?(screenId: string, module: string): void;
+  /** Saves a module's new name, for every screen in it, from the menu `setModule` adds; left out, they can't be renamed. */
+  renameModule?(module: string, name: string): void;
+  /** Saves the name a person gave a screen, or takes it away when undefined; left out, screens can't be renamed. */
+  renameScreen?(screenId: string, name: string | undefined): void;
 }
 
 const MapSetupContext = createContext<MapSetup | undefined>(undefined);

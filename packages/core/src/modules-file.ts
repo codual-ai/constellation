@@ -1,35 +1,53 @@
 import { z } from "zod";
-import { compareText } from "./map-file.js";
+import { sortedByKey } from "./map-file.js";
+import { shortNameSchema } from "./short-name.js";
 
-/** The file beside the map that holds the module a person chose for each screen, by the screen's id. */
+/** The file beside the map that holds the modules a person chose for its screens, and the modules they renamed. */
 export const MODULES_FILE = "modules.json";
-
-/** The most characters a module's name can have. */
-export const MODULE_NAME_MAX_LENGTH = 60;
-
-/** A module's name, such as "Settings": short, on one line. */
-export const moduleNameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(MODULE_NAME_MAX_LENGTH)
-  .regex(/^[^\n\r]+$/);
 
 const modulesSchema = z.object({
   version: z.literal(1),
-  modules: z.record(z.string().min(1), moduleNameSchema),
+  /** The module chosen for each screen, by the screen's id. */
+  modules: z.record(z.string().min(1), shortNameSchema),
+  /** The names given to the modules worked out from the map, by the name each was worked out with. */
+  renamed: z.record(z.string().min(1), shortNameSchema).default({}),
 });
 
-/** The module chosen for each screen, by its id. */
-export type ChosenModules = Readonly<z.infer<typeof modulesSchema>["modules"]>;
+/** What a person decided about the modules: the one they chose for a screen, and the names they gave. */
+export type ChosenModules = Readonly<Omit<z.infer<typeof modulesSchema>, "version">>;
+
+/** Every module as the map works it out. */
+export const NO_CHOSEN_MODULES: ChosenModules = { modules: {}, renamed: {} };
 
 /** Reads the modules file's text; throws if it isn't JSON or isn't a valid modules file. */
 export function parseModules(text: string): ChosenModules {
-  return modulesSchema.parse(JSON.parse(text)).modules;
+  const { modules, renamed } = modulesSchema.parse(JSON.parse(text));
+  return { modules, renamed };
 }
 
-/** Writes the modules as file text, sorted by screen id so the file diffs cleanly in git. */
-export function serializeModules(modules: ChosenModules): string {
-  const sorted = Object.fromEntries(Object.entries(modules).sort(([a], [b]) => compareText(a, b)));
-  return `${JSON.stringify(modulesSchema.parse({ version: 1, modules: sorted }), null, 2)}\n`;
+/** Writes the modules as file text, sorted so the file diffs cleanly in git. */
+export function serializeModules({ modules, renamed }: ChosenModules): string {
+  const file = { version: 1, modules: sortedByKey(modules), renamed: sortedByKey(renamed) };
+  return `${JSON.stringify(modulesSchema.parse(file), null, 2)}\n`;
+}
+
+/**
+ * The modules with the one shown as `from` named `to`, for every screen in it now and any found in it later. `areas`
+ * are the modules the map works out by itself, under their own names.
+ */
+export function renameModule(
+  { modules, renamed }: ChosenModules,
+  from: string,
+  to: string,
+  areas: Iterable<string>,
+): ChosenModules {
+  const rename = (names: Readonly<Record<string, string>>) =>
+    Object.entries(names).map(([key, name]) => [key, name === from ? to : name] as const);
+  const isOwnName = new Set(areas).has(from) && !Object.hasOwn(renamed, from);
+  const names = [...rename(renamed), ...(isOwnName ? [[from, to] as const] : [])];
+  return {
+    modules: Object.fromEntries(rename(modules)),
+    // One back under its own name needs no entry.
+    renamed: Object.fromEntries(names.filter(([area, name]) => area !== name)),
+  };
 }
