@@ -1,22 +1,14 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { checkProject, formatCheck } from "@codual/constellation-code";
+import { formatCheck } from "@codual/constellation-code";
 import { MAP_FOLDER } from "@codual/constellation-core";
-import {
-  AGENT_NAMES,
-  AGENTS,
-  explore as exploreApp,
-  FOCUSES,
-  formatSummary,
-  isOnPath,
-  readLogin,
-} from "@codual/constellation-explore";
+import { AGENT_NAMES, FOCUSES, formatSummary } from "@codual/constellation-explore";
 import { z } from "zod";
+import { type CodeCheck, DEFAULT_MINUTES, type ExploreStage, exploreApp } from "./explore-app.js";
 import { projectFolder } from "./folder.js";
-import { cacheFolder, runnerFor } from "./runner.js";
+import { cacheFolder } from "./runner.js";
 import { ALLOW_TOKEN_COMMAND, approveTokenCommand } from "./token-command-approval.js";
 import { askInTerminal } from "./user.js";
-import { askForViewControllers } from "./view-controllers.js";
 
 const MAX_MINUTES = 240;
 const MINUTES_ERROR = `--minutes must be a number above 0, up to ${MAX_MINUTES}.`;
@@ -39,7 +31,7 @@ export async function explore(args: readonly string[]): Promise<void> {
     args: [...args],
     allowPositionals: true,
     options: {
-      minutes: { type: "string", default: "10" },
+      minutes: { type: "string", default: String(DEFAULT_MINUTES) },
       focus: { type: "string", default: "everything" },
       agent: { type: "string", default: "claude" },
       out: { type: "string" },
@@ -50,12 +42,6 @@ export async function explore(args: readonly string[]): Promise<void> {
   const options = optionsSchema.safeParse(values);
   if (!options.success) throw new Error(options.error.issues.map((issue) => issue.message).join("\n"));
   const { minutes, focus, agent } = options.data;
-  if (!(await isOnPath(AGENTS[agent].program))) {
-    throw new Error(
-      `${agent} isn't installed, or isn't on your PATH. Install it, or choose another agent with --agent.`,
-    );
-  }
-  const mapFolder = path.resolve(values.out ?? path.join(folder, MAP_FOLDER));
   const stop = new AbortController();
   const interrupt = () => stop.abort(new Error("Stopped."));
   process.on("SIGINT", interrupt);
@@ -64,57 +50,49 @@ export async function explore(args: readonly string[]): Promise<void> {
     ? { input: process.stdin, output: process.stdout, onInterrupt: interrupt }
     : undefined;
   try {
-    const { launch, secretVariables } = await readLogin(folder, process.env, (command) =>
-      approveTokenCommand(command, {
-        projectFolder: folder,
-        cacheFolder: cacheFolder(),
-        isAllowedForThisRun: values[ALLOW_TOKEN_COMMAND],
-        terminal,
-        signal: stop.signal,
-      }),
-    );
-    const runner = runnerFor(secretVariables);
-    process.stdout.write(`Building the app and opening it on ${runner.simulatorName}…\n`);
-    const running = await runner.openApp(folder, { signal: stop.signal, launch });
-    const viewControllers = await askForViewControllers(running, stop.signal);
-    if (viewControllers.kind === "unavailable") {
-      process.stdout.write(
-        `Couldn't ask the app which view controller shows each screen, so the map won't name them: ${viewControllers.reason}\n`,
-      );
-    }
-    try {
-      process.stdout.write(`Exploring with ${agent} for up to ${minutes} min…\n`);
-      const result = await exploreApp({
-        app: running,
-        appName: running.app.scheme,
-        mapFolder,
-        agent: AGENTS[agent],
-        focus,
-        minutes,
-        signal: stop.signal,
-        user: terminal === undefined ? undefined : askInTerminal(terminal),
-        askController: viewControllers.kind === "asking" ? viewControllers.ask : undefined,
-      });
-      process.stdout.write(`\n${formatSummary(result)}\n`);
-      await checkCode(folder, mapFolder);
-      if (result.agentError !== undefined) throw new Error(result.agentError);
-    } finally {
-      if (viewControllers.kind === "asking") await viewControllers.stop();
-      await running.close();
-    }
+    const result = await exploreApp(folder, {
+      agent,
+      focus,
+      minutes,
+      mapFolder: path.resolve(values.out ?? path.join(folder, MAP_FOLDER)),
+      signal: stop.signal,
+      user: terminal === undefined ? undefined : askInTerminal(terminal),
+      approveTokenCommand: (command) =>
+        approveTokenCommand(command, {
+          projectFolder: folder,
+          cacheFolder: cacheFolder(),
+          isAllowedForThisRun: values[ALLOW_TOKEN_COMMAND],
+          terminal,
+          signal: stop.signal,
+        }),
+      onStage: (stage) => process.stdout.write(stageText(stage, { agent, minutes })),
+    });
+    process.stdout.write(`\n${formatSummary(result)}\n\n${codeText(result.code)}\n`);
+    if (result.agentError !== undefined) throw new Error(result.agentError);
   } finally {
     process.off("SIGINT", interrupt);
     process.off("SIGTERM", interrupt);
   }
 }
 
-/** Checks the new map against the code; a check that can't run (no screens found in the code) doesn't fail the exploring. */
-async function checkCode(folder: string, mapFolder: string) {
-  try {
-    process.stdout.write(`\n${formatCheck(await checkProject(folder, mapFolder))}\n`);
-  } catch (error) {
-    process.stdout.write(
-      `\nCouldn't check the map against the code: ${error instanceof Error ? error.message : String(error)}\n`,
-    );
+function stageText(stage: ExploreStage, { agent, minutes }: { agent: string; minutes: number }): string {
+  switch (stage.kind) {
+    case "building":
+      return `Building the app and opening it on ${stage.simulatorName}…\n`;
+    case "exploring": {
+      const note =
+        stage.noControllers === undefined
+          ? ""
+          : `Couldn't ask the app which view controller shows each screen, so the map won't name them: ${stage.noControllers}\n`;
+      return `${note}Exploring with ${agent} for up to ${minutes} min…\n`;
+    }
+    case "checking":
+      return "Checking the map against the code…\n";
   }
 }
+
+/** What the code check found; one that couldn't run (no screens found in the code) doesn't fail the exploring. */
+const codeText = (code: CodeCheck) =>
+  code.kind === "checked"
+    ? formatCheck(code.result)
+    : `Couldn't check the map against the code: ${code.reason}`;

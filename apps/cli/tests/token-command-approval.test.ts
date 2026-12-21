@@ -9,7 +9,7 @@ const COMMAND = "./scripts/test-token.sh";
 const PROMPT = `\nThis project's constellation.json wants to run a command to get a sign-in token:\n  ${COMMAND}\nRun it? (y/n) `;
 const NOT_RUN = "The token command wasn't run, so exploring stopped.";
 const NO_TERMINAL =
-  "constellation.json wants to run a command to get a sign-in token, and there's no terminal to ask you first: pass --allow-token-command to allow it for this run.";
+  "constellation.json wants to run a command to get a sign-in token, and no one is at a terminal to approve it. Run constellation explore in one, or pass --allow-token-command to allow it for this run.";
 
 const folders: string[] = [];
 afterEach(async () => {

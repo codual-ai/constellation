@@ -43,7 +43,7 @@ const tooLong = (command: string) =>
   `The token command in constellation.json is ${command.length} characters, too long to approve safely (the limit is ${LONGEST_SHOWN}): move it into a script, or pass --${ALLOW_TOKEN_COMMAND} to allow it for this run.`;
 
 const noTerminal = () =>
-  `constellation.json wants to run a command to get a sign-in token, and there's no terminal to ask you first: pass --${ALLOW_TOKEN_COMMAND} to allow it for this run.`;
+  `constellation.json wants to run a command to get a sign-in token, and no one is at a terminal to approve it. Run constellation explore in one, or pass --${ALLOW_TOKEN_COMMAND} to allow it for this run.`;
 
 const notRun = () => "The token command wasn't run, so exploring stopped.";
 

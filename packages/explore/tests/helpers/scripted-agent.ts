@@ -10,6 +10,8 @@ const SCRIPT = fileURLToPath(new URL("scripted-agent.mjs", import.meta.url));
 export interface ScriptedCall {
   tool: string;
   args?: Record<string, unknown>;
+  /** Exits this long after making the call, answered or not. */
+  leavesAfterMs?: number;
 }
 
 /** An agent that makes `calls` in order and reports a cost the way Claude Code does. */

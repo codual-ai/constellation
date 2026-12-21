@@ -38,14 +38,22 @@ export interface ExploreOptions {
   focus: Focus;
   minutes: number;
   budget?: Budget;
-  /** Stops exploring early; the map found so far is still written. */
-  signal?: AbortSignal;
+  /** Stops exploring early; the map found so far is kept. */
+  signal?: AbortSignal | undefined;
+  /** Hears how far exploring has come after each step, once the map file has it. */
+  onProgress?: ((progress: ExploreProgress) => void) | undefined;
   now?: () => Date;
   settle?: SettleTiming;
   /** Who signs in at a password field and answers the agent; without one, that screen is skipped. */
   user?: User | undefined;
   /** Asks the running app which view controller shows the screen; undefined when it can't say. */
   askController?: (() => Promise<ControllerName | undefined>) | undefined;
+}
+
+export interface ExploreProgress {
+  /** The screens on the map, an earlier run's included. */
+  screens: number;
+  actions: number;
 }
 
 export interface ExploreResult {
@@ -63,8 +71,9 @@ export interface ExploreResult {
 }
 
 /**
- * Looks at the first screen, then lets the agent explore until it calls done, a limit is reached or it exits, and
- * writes the map. It doesn't start the agent when exploring stops at the first screen, such as at sign-in.
+ * Looks at the first screen, then lets the agent explore until it calls done, a limit is reached or it exits. The map
+ * is written after every step, so a page shows it as it grows and a run cut short loses nothing. It doesn't start the
+ * agent when exploring stops at the first screen, such as at sign-in.
  */
 export async function explore(options: ExploreOptions): Promise<ExploreResult> {
   const startedAt = Date.now();
@@ -74,7 +83,12 @@ export async function explore(options: ExploreOptions): Promise<ExploreResult> {
   const previous = await readMap(mapFile);
   const limit = timeLimit(options.minutes * 60_000, () => exploration.finish({ kind: "time-up" }));
   const user = options.user === undefined ? undefined : pausingWhileAsked(options.user, limit);
-  const exploration = new Exploration({ ...options, budget, previous, user });
+  const onStep = async () => {
+    const map = exploration.map();
+    await saveMap(mapFile, map);
+    options.onProgress?.({ screens: map.screens.length, actions: exploration.actions });
+  };
+  const exploration = new Exploration({ ...options, budget, previous, user, onStep });
   const interrupt = () => exploration.finish({ kind: "interrupted" });
   if (options.signal?.aborted === true) interrupt();
   options.signal?.addEventListener("abort", interrupt);
@@ -103,11 +117,10 @@ async function finishRun(
   { startedAt, mapFile, run }: { startedAt: number; mapFile: string; run: Run | undefined },
 ): Promise<ExploreResult> {
   const stop = await exploration.stopped;
+  // A step under way when exploring stopped still belongs on the map.
+  await exploration.idle();
   const map = exploration.map();
-  // Written beside it, then renamed over it, so a page reading the map never sees half a file.
-  const written = `${mapFile}.${process.pid}.tmp`;
-  await writeFile(written, serializeMap(map));
-  await rename(written, mapFile);
+  await saveMap(mapFile, map);
   return {
     stop,
     map,
@@ -168,6 +181,13 @@ async function readMap(file: string): Promise<ConstellationMap | undefined> {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
     throw error;
   }
+}
+
+/** Written beside the map, then renamed over it, so a page reading the map never sees half a file. */
+async function saveMap(mapFile: string, map: ConstellationMap): Promise<void> {
+  const written = `${mapFile}.${process.pid}.tmp`;
+  await writeFile(written, serializeMap(map));
+  await rename(written, mapFile);
 }
 
 function agentError(name: string, exit: AgentExit): string | undefined {
