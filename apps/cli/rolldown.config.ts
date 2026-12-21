@@ -7,9 +7,10 @@ import { dts } from "rolldown-plugin-dts";
 import { z } from "zod";
 
 /**
- * Builds the three parts of `@codual/constellation`, the only package to publish:
+ * Builds the four parts of `@codual/constellation`, the only package to publish:
  * - the `constellation` command, in one file;
  * - `@codual/constellation/map`, for programs that read a map, with its types;
+ * - `@codual/constellation/explore`, for programs that run exploring themselves, with its types;
  * - `@codual/constellation/react`, the map views for React apps, with their types and stylesheet.
  *
  * Constellation's own workspace packages go into each bundle, read from their source. The packages in `dependencies`
@@ -113,7 +114,7 @@ const failOnUnresolved: RolldownOptions["onLog"] = (level, log, handler) => {
   else handler(level, log);
 };
 
-/** What the command and the map reader share: they run in Node, with only `dependencies` outside them. */
+/** What the command, the map reader and exploring share: they run in Node, with only `dependencies` outside them. */
 const nodeEntry = {
   platform: "node",
   external: isExternal,
@@ -131,6 +132,12 @@ export default defineConfig([
   {
     ...nodeEntry,
     input: "src/map-file.ts",
+    plugins: [dts({ tsconfig: "tsconfig.json" })],
+    output: { dir: "dist", format: "esm" },
+  },
+  {
+    ...nodeEntry,
+    input: "src/explore-app.ts",
     plugins: [dts({ tsconfig: "tsconfig.json" })],
     output: { dir: "dist", format: "esm" },
   },

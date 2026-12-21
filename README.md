@@ -36,7 +36,7 @@ constellation map path/to/MyApp
 Or run it without installing, as `npx @codual/constellation` in place of `constellation`.
 
 `explore` builds your app, opens it on Constellation's own simulator and lets the agent explore for up to 10
-minutes. When it stops, it writes the map and prints what it found, what it spent and where the map is, like this:
+minutes. When it stops, it prints what it found, what it spent and where the map is, like this:
 
 ```text
 Explored for 10 min 20 s: 14 screens, 22 links, 87 actions, cost $1.84.
@@ -44,8 +44,9 @@ The time limit was reached.
 Map: /path/to/MyApp/.constellation/constellation.map.json
 ```
 
-The map is written once, when exploring stops. To update it after your app changes, run `explore` again: it
-carries on from the map already there, and only adds to it. Delete `.constellation` to start fresh.
+The map is saved after every step, so `constellation map` shows it growing, and stopping early loses nothing. To
+update it after your app changes, run `explore` again: it carries on from the map already there, and only adds to it.
+Delete `.constellation` to start fresh.
 
 ## Commands
 
@@ -61,7 +62,7 @@ Every command takes your app's folder, or uses the current folder.
 | `--out`     | `.constellation` | The folder the map and its screenshots are written to.                     |
 
 Exploring also stops after 200 actions, after 25 actions in a row that find no new screen, when nothing is left
-to try, or when you press Ctrl+C. The map found so far is written each time.
+to try, or when you press Ctrl+C. The map found so far is kept each time.
 
 The agent can only look, tap, go back, type, ask you a question and say it's done. Constellation refuses to tap
 anything that looks like it could delete, pay or send something, and lists what it skipped.
@@ -70,6 +71,26 @@ To link each screen to its code, Constellation attaches Apple's debugger (`lldb`
 own simulator. The first time a screen appears, it pauses the app, usually for about a tenth of a second, to ask
 which view controller is showing. Your app isn't changed. If it can't attach, it says why and keeps exploring, without linking
 UIKit screens to their code.
+
+### Exploring from your own app
+
+`exploreApp` runs the same exploration from Node, without a terminal:
+
+```ts
+import { exploreApp } from "@codual/constellation/explore";
+
+const stop = new AbortController();
+const result = await exploreApp("/path/to/MyApp", {
+  agent: "claude",
+  minutes: 10,
+  signal: stop.signal,
+  onStage: ({ kind }) => console.log(kind), // building, exploring, checking
+  onProgress: ({ screens }) => console.log(`${screens} screens`),
+});
+```
+
+Aborting the signal stops the run and keeps the map; the next run carries on from it. Pass `user` to be asked when the
+app needs someone to sign in; without it, sign-in screens are skipped.
 
 ### `constellation check [folder]`
 

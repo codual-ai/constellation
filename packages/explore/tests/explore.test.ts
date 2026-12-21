@@ -1,6 +1,7 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { MAP_FILE, parseMap } from "@codual/constellation-core";
+import { MAP_FILE, parseMap, serializeMap } from "@codual/constellation-core";
 import { describe, expect, it } from "vitest";
 import { type ExploreOptions, explore } from "../src/explore.js";
 import { formatSummary } from "../src/summary.js";
@@ -69,6 +70,52 @@ describe("explore with a scripted agent over the MCP server", () => {
     expect(await readFile(path.join(second.mapFolder, MAP_FILE), "utf8")).toBe(text);
     const images = parseMap(text).screens.map((screen) => screen.states[0]?.image.replace("images/", ""));
     expect((await readdir(path.join(first.mapFolder, "images"))).sort()).toEqual(images.sort());
+  });
+
+  it("has each step in the map file as soon as it's done, not only at the end", async () => {
+    const mapFolder = path.join(await tempFolder(), ".constellation");
+    const seen: { screens: number; saved: number; actions: number }[] = [];
+    await scriptedRun(JOIN_AND_BACK, {
+      mapFolder,
+      onProgress: ({ screens, actions }) => {
+        const saved = parseMap(readFileSync(path.join(mapFolder, MAP_FILE), "utf8")).screens.length;
+        seen.push({ screens, saved, actions });
+      },
+    });
+    expect(seen[0]).toEqual({ screens: 1, saved: 1, actions: 0 });
+    expect(seen).toContainEqual({ screens: 2, saved: 2, actions: 1 });
+  });
+
+  it("doesn't start the agent when stopped as it hears of the first screen", async () => {
+    const stop = new AbortController();
+    const { result, transcript } = await scriptedRun(JOIN_AND_BACK, {
+      signal: stop.signal,
+      onProgress: () => stop.abort(),
+    });
+    expect(result.stop).toEqual({ kind: "interrupted" });
+    expect(transcript).toBeUndefined();
+  });
+
+  it("keeps the step under way when the agent exits in the middle of it", async () => {
+    const app = fakeApp(TABLES, "home");
+    const slowTap = async (x: number, y: number) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await app.tap(x, y);
+    };
+    const { result } = await scriptedRun(
+      [{ tool: "tap", args: { element: "Join a table" }, leavesAfterMs: 400 }],
+      { app: { ...app, tap: slowTap } },
+    );
+    expect(result.stop).toEqual({ kind: "agent-exited" });
+    expect(result.map.screens.map(({ name }) => name).sort()).toEqual(["Join a table", "Tables"]);
+  });
+
+  it("keeps what the last code check found until the next one", async () => {
+    const { result, mapFolder } = await scriptedRun(JOIN_AND_BACK);
+    const code = { views: 3, unreached: [] };
+    await writeFile(path.join(mapFolder, MAP_FILE), serializeMap({ ...result.map, code }));
+    const again = await scriptedRun([{ tool: "done", args: { reason: "blocked: ok" } }], { mapFolder });
+    expect(again.result.map.code).toEqual(code);
   });
 
   it("records the launch screen the app showed before its first screen", async () => {

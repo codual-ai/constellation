@@ -17,6 +17,10 @@
       "types": "./dist/map-file.d.ts",
       "default": "./dist/map-file.js"
     },
+    "./explore": {
+      "types": "./dist/explore-app.d.ts",
+      "default": "./dist/explore-app.js"
+    },
     "./react": {
       "types": "./dist/react/index.d.ts",
       "default": "./dist/react/index.js"

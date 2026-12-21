@@ -1,4 +1,5 @@
 import {
+  type CodeCoverage,
   type ConstellationMap,
   type ControllerName,
   FIRST_CURRENT_IDS_VERSION,
@@ -94,6 +95,8 @@ export interface ExplorationOptions {
   user?: User | undefined;
   /** Asks the running app which view controller shows the screen; undefined when it can't say. */
   askController?: (() => Promise<ControllerName | undefined>) | undefined;
+  /** Hears after each step what the run has found so far; the next step waits for it. */
+  onStep?: (() => Promise<void>) | undefined;
 }
 
 interface Step {
@@ -128,6 +131,8 @@ export class Exploration {
   readonly stopped: Promise<StopReason>;
   private readonly screens: Map<string, Screen>;
   private readonly links: Map<string, Link>;
+  /** What the last code check found, kept until the next one. */
+  private readonly code: CodeCoverage | undefined;
   private current: Sighting | undefined;
   private progress = { actions: 0, actionsWithoutNewScreen: 0 };
   private stop: StopReason | undefined;
@@ -153,18 +158,19 @@ export class Exploration {
     // A version 1 map's screen ids came from an older fingerprint, so none would match; start afresh.
     const previous =
       (options.previous?.version ?? 0) >= FIRST_CURRENT_IDS_VERSION ? options.previous : undefined;
+    this.code = previous?.code;
     this.screens = new Map(previous?.screens.map((screen) => [screen.id, screen]));
     this.links = new Map(previous?.links.map((link) => [linkKey(link.from, link.to, link.trigger), link]));
   }
 
   /** What is on screen now. */
   look(): Promise<Sighting> {
-    return this.inTurn(() => this.observe());
+    return this.stepInTurn(() => this.observe());
   }
 
   /** The first look, with `atFirstScreen` run on the first screen before getting past a password field. */
   firstLook(atFirstScreen: () => Promise<void>): Promise<Sighting> {
-    return this.inTurn(async () => {
+    return this.stepInTurn(async () => {
       const first = await this.record();
       await atFirstScreen();
       const passed = await this.passSignIn(first);
@@ -243,6 +249,11 @@ export class Exploration {
     this.stopping.abort();
   }
 
+  /** Resolves once no step is under way. */
+  async idle(): Promise<void> {
+    await this.queue;
+  }
+
   get actions(): number {
     return this.progress.actions;
   }
@@ -297,6 +308,7 @@ export class Exploration {
         screen.name === UNTITLED ? { ...screen, name: linkNames.get(screen.id) ?? UNTITLED } : screen,
       ),
       links,
+      ...(this.code === undefined ? {} : { code: this.code }),
     };
   }
 
@@ -305,7 +317,7 @@ export class Exploration {
    * Not an action, since nothing on screen changes, but taken in turn, so a step still recording can't undo it.
    */
   namePurpose(purpose: string): Promise<Sighting> {
-    return this.inTurn(async () => {
+    return this.stepInTurn(async () => {
       const current = this.current;
       if (current === undefined) throw new Error("Look at the screen first.");
       const screen = { ...(this.screens.get(current.screen.id) ?? current.screen), purpose };
@@ -316,7 +328,7 @@ export class Exploration {
   }
 
   private act(plan: (before: Sighting) => Step): Promise<Sighting> {
-    return this.inTurn(async () => {
+    return this.stepInTurn(async () => {
       const before = this.current ?? (await this.observe());
       if (this.stop !== undefined) return { ...before, stop: this.stop };
       const step = plan(before);
@@ -513,6 +525,16 @@ export class Exploration {
   private recordLink(from: string, to: string, { trigger, kind }: Pick<Step, "trigger" | "kind">): void {
     const key = linkKey(from, to, trigger);
     if (!this.links.has(key)) this.links.set(key, { from, to, trigger, kind, confirmed: true });
+  }
+
+  /** A step that may add to the map. */
+  private stepInTurn(step: () => Promise<Sighting>): Promise<Sighting> {
+    return this.inTurn(async () => {
+      const sighting = await step();
+      await this.options.onStep?.();
+      // Whoever heard the step may have stopped exploring.
+      return { ...sighting, stop: this.stop };
+    });
   }
 
   private inTurn<T>(step: () => Promise<T>): Promise<T> {

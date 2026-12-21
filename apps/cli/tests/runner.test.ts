@@ -7,6 +7,7 @@ import { createRunner, type OpenOptions } from "@codual/runner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { check } from "../src/check.js";
 import { explore } from "../src/explore.js";
+import { type ExploreStage, exploreApp } from "../src/explore-app.js";
 import { map } from "../src/map.js";
 import { errorMessage, HELP } from "../src/reply.js";
 import { run } from "../src/run.js";
@@ -126,7 +127,7 @@ it("explore without a terminal doesn't run a token command it wasn't allowed to,
   const folder = await projectWithConfig(JSON.stringify({ login: { tokenCommand: "touch ran" } }));
   await expect(explore([folder])).rejects.toThrow(
     new Error(
-      "constellation.json wants to run a command to get a sign-in token, and there's no terminal to ask you first: pass --allow-token-command to allow it for this run.",
+      "constellation.json wants to run a command to get a sign-in token, and no one is at a terminal to approve it. Run constellation explore in one, or pass --allow-token-command to allow it for this run.",
     ),
   );
   expect(createRunner).not.toHaveBeenCalled();
@@ -155,9 +156,7 @@ it.each([
 it("explore says the agent isn't installed before building anything", async () => {
   vi.stubEnv("PATH", await tempFolder());
   await expect(explore([await tempFolder()])).rejects.toThrow(
-    new Error(
-      "claude isn't installed, or isn't on your PATH. Install it, or choose another agent with --agent.",
-    ),
+    new Error("claude isn't installed, or isn't on your PATH. Install it, or choose another agent."),
   );
   expect(createRunner).not.toHaveBeenCalled();
 });
@@ -198,6 +197,21 @@ it("constellation run --help shows the help instead of running", async () => {
     process.argv = argv;
   }
   expect(process.stdout.write).toHaveBeenCalledWith(`${HELP}\n`);
+  expect(createRunner).not.toHaveBeenCalled();
+});
+
+it("an app that runs exploring hears that it's building, and why it failed", async () => {
+  const stages: ExploreStage[] = [];
+  const folder = await tempFolder();
+  await expect(exploreApp(folder, { onStage: (stage) => stages.push(stage) })).rejects.toThrow(
+    "Nothing is built here.",
+  );
+  expect(stages).toEqual([{ kind: "building", simulatorName: "Codual Test iPhone" }]);
+});
+
+it("an app that can't approve a token command never has it run", async () => {
+  const folder = await projectWithConfig(JSON.stringify({ login: { tokenCommand: "echo token" } }));
+  await expect(exploreApp(folder)).rejects.toThrow(/no one is at a terminal to approve it/);
   expect(createRunner).not.toHaveBeenCalled();
 });
 
