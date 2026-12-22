@@ -5,6 +5,13 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Removed
+
+- `askForViewControllers` and the `ControllerName` type are no longer shared. While it stays attached, the debugger
+  it uses holds a crashing app frozen instead of letting it crash. Exploring still uses it, for its short runs.
+
 ## 0.5.0 - 2026-12-22
 
 ### Added
