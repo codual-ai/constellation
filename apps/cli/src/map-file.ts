@@ -4,7 +4,6 @@
 export {
   type ChosenModules,
   type ConstellationMap,
-  type ControllerName,
   MAP_FILE,
   MAP_FOLDER,
   MODULES_FILE,

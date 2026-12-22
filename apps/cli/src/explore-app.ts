@@ -27,7 +27,6 @@ export type {
   SignInAnswer,
   User,
 } from "@codual/constellation-explore";
-export { askForViewControllers, type ViewControllers } from "./view-controllers.js";
 
 export const DEFAULT_MINUTES = 10;
 
