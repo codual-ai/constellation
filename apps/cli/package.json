@@ -61,7 +61,7 @@
     }
   },
   "dependencies": {
-    "@codual/runner": "0.7.0",
+    "@codual/runner": "0.10.1",
     "@modelcontextprotocol/sdk": "1.32.2",
     "designlane": "0.7.0",
     "sharp": "0.35.5",
