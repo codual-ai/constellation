@@ -5,6 +5,15 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 - 2026-12-22
+
+### Added
+
+- `@codual/constellation/explore`: `exploreApp` runs exploring from your own Node program, saving the map after every
+  step; stopping keeps the map, and the next run carries on from it.
+- `askForViewControllers` asks an app running on a simulator which view controller is showing, named as the map
+  names it.
+
 ## 0.4.0 - 2026-12-19
 
 ### Added
