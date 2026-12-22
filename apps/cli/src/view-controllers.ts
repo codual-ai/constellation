@@ -9,8 +9,9 @@ export type ViewControllers =
   | { kind: "unavailable"; reason: string };
 
 /**
- * Attaches Apple's debugger to the app, so each screen can be tied to the view controller that shows it. Never
- * throws: exploring goes on without it.
+ * Attaches Apple's debugger to the app, so each screen can be tied to the view controller that shows it. Ask once
+ * the app has settled: while it opens, the answer can be the window's own controller, before the first screen is in
+ * it. Never throws: when it can't attach, it says why, and the app runs on as before.
  */
 export async function askForViewControllers(
   app: Pick<RunningApp, "deviceId" | "appId">,
