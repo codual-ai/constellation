@@ -92,6 +92,29 @@ const result = await exploreApp("/path/to/MyApp", {
 Aborting the signal stops the run and keeps the map; the next run carries on from it. Pass `user` to be asked when the
 app needs someone to sign in; without it, sign-in screens are skipped.
 
+`askForViewControllers` asks an app running on a simulator which view controller is showing, as exploring does. Give
+it the simulator's id and the app's bundle id. Its answer is a hint to which screen of the map the app is on: several
+screens can share a view controller, such as a list and the sheet over it, and a screen can have none on the map.
+
+```ts
+import { askForViewControllers } from "@codual/constellation/explore";
+
+const controllers = await askForViewControllers({ deviceId: "<simulator id>", appId: "com.acme.notes" });
+if (controllers.kind === "asking") {
+  try {
+    // { kind: "viewController", module: "Notes", name: "NoteViewController" }, or undefined when it can't tell.
+    console.log(await controllers.ask());
+  } finally {
+    await controllers.stop();
+  }
+} else {
+  console.log(controllers.reason);
+}
+```
+
+Attaching takes a while, about 20 seconds on a simulator, so attach once and ask as often as you need. Each question
+pauses the app for a moment. Ask once the app has settled.
+
 ### `constellation check [folder]`
 
 Ties the map to your app's SwiftUI and UIKit code without exploring again: the view behind each screen, the line
