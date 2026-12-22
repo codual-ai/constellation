@@ -14,6 +14,11 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 - `askForViewControllers` asks an app running on a simulator which view controller is showing, named as the map
   names it.
 
+### Fixed
+
+- Exploring no longer stops at the start when the simulator is still busy opening; it uses Runner 0.10.1, which
+  tries again.
+
 ## 0.4.0 - 2026-12-19
 
 ### Added
