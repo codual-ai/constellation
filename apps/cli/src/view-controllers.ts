@@ -1,7 +1,7 @@
-import { readShowingScreen } from "@codual/constellation-code";
-import { type ControllerName, controllerNameSchema } from "@codual/constellation-core";
+import type { ControllerName } from "@codual/constellation-core";
 import { attachDebugger, findAppProcess } from "@codual/constellation-explore";
 import type { RunningApp } from "@codual/runner";
+import { showingController } from "./showing-controller.js";
 
 /** Whether the running app can be asked which view controller is on screen, and how. */
 export type ViewControllers =
@@ -26,9 +26,7 @@ export async function askForViewControllers(
       kind: "asking",
       ask: async () => {
         const hierarchy = await appDebugger.printHierarchy();
-        const screen = hierarchy === undefined ? undefined : readShowingScreen(hierarchy)?.screen;
-        // A name the map can't hold, such as an empty one from garbled output, is left out rather than saved.
-        return controllerNameSchema.safeParse(screen).data;
+        return hierarchy === undefined ? undefined : showingController(hierarchy);
       },
       stop: () => appDebugger.detach(),
     };

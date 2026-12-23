@@ -92,6 +92,21 @@ const result = await exploreApp("/path/to/MyApp", {
 Aborting the signal stops the run and keeps the map; the next run carries on from it. Pass `user` to be asked when the
 app needs someone to sign in; without it, sign-in screens are skipped.
 
+### Which screen an app shows
+
+`showingController` reads what UIKit's `_printHierarchy` prints for a running app and gives the view controller of
+the screen on top, named the way the map names each screen's `controller`:
+
+```ts
+import { showingController } from "@codual/constellation/map";
+
+const controller = showingController(hierarchy);
+// { kind: "viewController", module: "Notes", name: "NoteViewController" }, or undefined when it shows none.
+```
+
+It only reads text: getting that text from the app is up to you. Several screens can share a view controller, such
+as a list and the sheet over it, so treat it as a hint to which screen of the map the app is on.
+
 ### `constellation check [folder]`
 
 Ties the map to your app's SwiftUI and UIKit code without exploring again: the view behind each screen, the line

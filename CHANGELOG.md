@@ -7,9 +7,14 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 
 ## Unreleased
 
+### Added
+
+- `@codual/constellation/map`: `showingController` reads the view controller an app shows from what UIKit's
+  `_printHierarchy` prints, named the way the map names screens' controllers, as the `ControllerName` type.
+
 ### Removed
 
-- `askForViewControllers` and the `ControllerName` type are no longer shared. While it stays attached, the debugger
+- `askForViewControllers` is no longer shared. While it stays attached, the debugger
   it uses holds a crashing app frozen instead of letting it crash. Exploring still uses it, for its short runs.
 
 ## 0.5.0 - 2026-12-22
