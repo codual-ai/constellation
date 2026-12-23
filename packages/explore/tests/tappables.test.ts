@@ -4,6 +4,7 @@ import {
   controlAround,
   isRisky,
   markTried,
+  pointTapTrigger,
   tappableAt,
   tappableKey,
   tappablesOn,
@@ -74,6 +75,15 @@ describe("the untried list", () => {
   it("finds a repeated control under a point, not only the first of its kind", () => {
     const second = element("button", "Delete", { frame: [0, 50, 10, 10] });
     expect(tappableAt([element("button", "Delete"), second], { x: 5, y: 55 })).toBe(second);
+  });
+
+  it("finds the control inside, or drawn over, the others under a point", () => {
+    const save = element("button", "Save", { frame: [10, 10, 40, 20] });
+    const row = element("cell", "Moon landing", { frame: [0, 0, 300, 50], children: [save] });
+    expect(tappableAt([row], { x: 20, y: 20 })).toBe(save);
+    expect(tappableAt([row], { x: 200, y: 20 })).toBe(row);
+    const cover = element("button", "Delete", { frame: [0, 0, 300, 50] });
+    expect(tappableAt([row, cover], { x: 20, y: 20 })).toBe(cover);
   });
 
   it("presses the control around a text, or the element itself when nothing around it is tappable", () => {
@@ -222,5 +232,62 @@ describe("what counts as untried on a real app", () => {
       "button:sheet-primary",
     ]);
     expect(withNewTappables([], recorded("join")).map((each) => each.action)).toEqual(["type", "tap"]);
+  });
+});
+
+describe("saving a tap at a point", () => {
+  const at = { x: 5, y: 5 };
+  const below = (index: number) => ({ frame: [0, 20 * index, 10, 10] as const });
+
+  it("saves the control's name when no other control has it", () => {
+    const save = element("button", "Save");
+    expect(pointTapTrigger([save, element("button", "Cancel", below(1))], save, at)).toBe("Tap Save");
+  });
+
+  it("saves a control known only by its id by that id", () => {
+    const close = element("button", undefined, { id: "close-button" });
+    expect(pointTapTrigger([close], close, at)).toBe("Tap close-button");
+  });
+
+  it("saves the control's own id when another control has the same name", () => {
+    const save = element("button", "Save", { id: "save-draft" });
+    const other = element("button", "Save", { id: "save-note", ...below(1) });
+    expect(pointTapTrigger([save, other], save, at)).toBe("Tap save-draft");
+  });
+
+  it("saves by id when another control's id is the name, and by name when both are unique", () => {
+    const help = element("button", "Help", { id: "help-sheet" });
+    expect(pointTapTrigger([help, element("button", "?", { id: "Help", ...below(1) })], help, at)).toBe(
+      "Tap help-sheet",
+    );
+    expect(pointTapTrigger([help], help, at)).toBe("Tap Help");
+  });
+
+  it("doesn't save by an id another control is named", () => {
+    const open = element("button", "Open", { id: "Details" });
+    const screen = [open, element("button", "Open", below(1)), element("button", "Details", below(2))];
+    expect(pointTapTrigger(screen, open, at)).toBe("Tap at 5,5");
+  });
+
+  it("compares names and ids with numbers ignored, as the map does", () => {
+    const first = element("button", "Item 1", { id: "item-1" });
+    const second = element("button", "Item 2", { id: "item-2", ...below(1) });
+    expect(pointTapTrigger([first, second], first, at)).toBe("Tap at 5,5");
+  });
+
+  it("stays a point when another control has the same name and no id tells them apart", () => {
+    const save = element("button", "Save");
+    expect(pointTapTrigger([save, element("button", "Save", below(1))], save, at)).toBe("Tap at 5,5");
+    const sameId = element("button", "Save", { id: "save" });
+    const twin = element("button", "Save", { id: "save", ...below(1) });
+    expect(pointTapTrigger([sameId, twin], sameId, at)).toBe("Tap at 5,5");
+  });
+
+  it("stays a point on plain text or background", () => {
+    const screen = [element("text", "Welcome"), element("button", "Start", below(1))];
+    expect(pointTapTrigger(screen, tappableAt(screen, at), at)).toBe("Tap at 5,5");
+    expect(pointTapTrigger(screen, tappableAt(screen, { x: 200, y: 200 }), { x: 200, y: 200 })).toBe(
+      "Tap at 200,200",
+    );
   });
 });

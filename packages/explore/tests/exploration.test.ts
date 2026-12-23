@@ -154,6 +154,16 @@ describe("Exploration", () => {
     expect(exploration.map().links.map((link) => link.trigger)).toEqual(["Tap Settings"]);
   });
 
+  it("keeps a tap at a point unnamed when another button has the same name", async () => {
+    const screens = {
+      home: { title: "Home", controls: [{ label: "Open", opens: "next" }, { label: "Open" }] },
+      next: { title: "Next", controls: [] },
+    };
+    const { exploration } = await exploring("home", ROOMY, screens);
+    await exploration.tap({ x: 60, y: 125 });
+    expect(exploration.map().links.map((link) => link.trigger)).toEqual(["Tap at #,#"]);
+  });
+
   it("lists what is untried, and crosses off what was tapped", async () => {
     const { exploration } = await exploring();
     const names = (sighting: { screen: { tappables: { name: string; state: string }[] } }) =>
