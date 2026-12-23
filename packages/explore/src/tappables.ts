@@ -143,11 +143,32 @@ function optionPrefix(element: ScreenElement): string | undefined {
   return cut > 0 ? element.id?.slice(0, cut) : undefined;
 }
 
-/** The innermost tappable element under `point`, which is what a tap there presses; repeats count, too. */
+/** The tappable element a tap at `point` presses: the last under it, which is drawn on top, or inside the others. */
 export const tappableAt = (elements: readonly ScreenElement[], point: Point) =>
   allElements(elements)
     .filter((element) => isTappable(element) && isUnder(point, element))
     .at(-1);
+
+/**
+ * How a tap at `point` is saved on the map, so it's never taken for another control: by the control's name when no
+ * other control on screen has it, else by its own id when that is unique, else as a tap at the point. Numbers are
+ * ignored, as the trigger ignores them.
+ */
+export function pointTapTrigger(
+  elements: readonly ScreenElement[],
+  control: ScreenElement | undefined,
+  point: Point,
+): string {
+  if (control !== undefined) {
+    const others = allElements(elements).filter((element) => isTappable(element) && element !== control);
+    const otherNames = others.flatMap((other) => [elementName(other), other.id ?? ""]).map(ignoringNumbers);
+    const isUnique = (name: string) => !otherNames.includes(ignoringNumbers(name));
+    const name = elementName(control);
+    if (isUnique(name)) return `Tap ${name}`;
+    if (control.id !== undefined && isUnique(control.id)) return `Tap ${control.id}`;
+  }
+  return `Tap at ${point.x},${point.y}`;
+}
 
 /** What pressing `target` presses: the nearest tappable element around it, or itself. */
 export const controlAround = (elements: readonly ScreenElement[], target: ScreenElement) =>

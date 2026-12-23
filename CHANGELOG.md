@@ -5,6 +5,12 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- A tap at a point is saved by the control's name or id only when no other control on screen has it.
+
 ## 0.6.0 - 2026-12-23
 
 ### Added

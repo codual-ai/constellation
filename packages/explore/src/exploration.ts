@@ -45,6 +45,7 @@ import {
   isRisky,
   isTextField,
   markTried,
+  pointTapTrigger,
   tappableAt,
   tappableKey,
   untried,
@@ -186,7 +187,7 @@ export class Exploration {
       const { point, control } = tapOn(elements, target);
       const leavesByTab = control !== undefined && isTabButton(elements, control);
       if (this.leftToUser.has(screen.id) && !leavesByTab) throw new Error(SIGN_IN_REFUSAL);
-      return this.tapStep(elements, point, control, "other");
+      return this.tapStep(elements, point, control, "other", { isByPoint: !("element" in target) });
     });
   }
 
@@ -499,6 +500,7 @@ export class Exploration {
     target: Point,
     element: ScreenElement | undefined,
     kind: LinkKind,
+    { isByPoint = false }: { isByPoint?: boolean } = {},
   ): Step {
     if (element !== undefined && isRisky(element)) {
       throw new Error(
@@ -510,7 +512,9 @@ export class Exploration {
     const isField = element !== undefined && isTextField(element);
     return {
       trigger: ignoringNumbers(
-        element === undefined ? `Tap at ${point.x},${point.y}` : `Tap ${elementName(element)}`,
+        isByPoint || element === undefined
+          ? pointTapTrigger(elements, element, point)
+          : `Tap ${elementName(element)}`,
       ),
       kind,
       // A field is tried once something is typed into it, so focusing it can't end exploring before the typing.
