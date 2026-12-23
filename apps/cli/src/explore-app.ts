@@ -46,6 +46,12 @@ export interface ExploreAppOptions {
   minutes?: number;
   /** Where the map is kept, `.constellation` in the project by default; a map already there is carried on from. */
   mapFolder?: string;
+  /**
+   * The Runner cache folder to build the app in, such as another tool's, to reuse a build it made; Constellation's own
+   * by default. The token commands allowed stay in Constellation's own folder either way. Two builds of the same app
+   * at once in one folder can fail, so wait while the other tool builds.
+   */
+  buildFolder?: string;
   /** Stops the run. The map found so far is kept, so the next run carries on from it. */
   signal?: AbortSignal;
   /** Who signs in and answers the agent; without one, a sign-in screen is skipped. */
@@ -80,7 +86,7 @@ export async function exploreApp(folder: string, options: ExploreAppOptions = {}
     process.env,
     options.approveTokenCommand ?? onlyApprovedBefore(folder),
   );
-  const runner = runnerFor(secretVariables);
+  const runner = runnerFor(secretVariables, options.buildFolder);
   onStage?.({ kind: "building", simulatorName: runner.simulatorName });
   const running = await runner.openApp(folder, { launch, ...(signal === undefined ? {} : { signal }) });
   try {
