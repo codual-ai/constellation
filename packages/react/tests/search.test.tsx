@@ -1,4 +1,4 @@
-import type { UnreachedView } from "@codual/constellation-core";
+import type { Source, UnreachedView } from "@codual/constellation-core";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -54,9 +54,9 @@ describe("shownScreens and shownPaths", () => {
   });
 });
 
-const notReached = (view: string, file: string): UnreachedView => ({
+const notReached = (view: string, file: string, line = 12): UnreachedView => ({
   view,
-  source: { file, line: 12 },
+  source: { file, line },
   openedFrom: [],
 });
 
@@ -73,6 +73,7 @@ describe("shownUnreached", () => {
     expect(matched("wmfdonate")).toEqual(["WMFDonateFormView"]);
     expect(matched("debug/")).toEqual(["WMFAnalyticsInspector"]);
     expect(matched("view")).toEqual(["WMFActivityTabView", "WMFDonateFormView"]);
+    expect(matched("donate checkout")).toEqual(["WMFDonateFormView"]);
     expect(matched("checkout")).toEqual(["WMFDonateFormView"]);
     expect(matched("activity donate")).toEqual([]);
   });
@@ -84,7 +85,7 @@ describe("shownUnreached", () => {
 });
 
 describe("Gallery's screens not found yet", () => {
-  const renderSearch = (query: string, onOpenCode?: () => void, module?: string) =>
+  const renderSearch = (query: string, onOpenCode?: (source: Source) => void, module?: string) =>
     render(
       <Gallery
         model={mapModel(checkedMap())}
@@ -122,7 +123,7 @@ describe("Gallery's screens not found yet", () => {
 
   it("lists them under screens on the map that match too, and not within a module", () => {
     const { unmount } = renderSearch("s");
-    expect(screen.getByText(/^\d+ screens match “s”$/)).toBeInTheDocument();
+    expect(screen.getByText("2 screens match “s”")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Not found yet · 1 match" })).toBeInTheDocument();
     unmount();
     renderSearch("about", undefined, "Settings");
@@ -130,10 +131,7 @@ describe("Gallery's screens not found yet", () => {
   });
 
   it("keeps each row its own when two screens share a file and line", () => {
-    const at = (view: string, line: number) => ({
-      ...notReached(view, "App/Main.swift"),
-      source: { file: "App/Main.swift", line },
-    });
+    const at = (view: string, line: number) => notReached(view, "App/Main.swift", line);
     const base = checkedMap();
     const model = mapModel({
       ...base,

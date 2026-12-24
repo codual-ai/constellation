@@ -6,14 +6,14 @@ import type { MapPath } from "./paths.js";
 export const isSearch = (query: string) => query.trim() !== "";
 
 /** Whether `text` has every one of `words`, which are in lowercase, in any case. */
-function hasEveryWordIn(text: string, words: readonly string[]): boolean {
+function hasEveryWord(text: string, words: readonly string[]): boolean {
   const lowercase = text.toLowerCase();
   return words.every((word) => lowercase.includes(word));
 }
 
 /** Whether a screen's name or module has every one of `words`. */
-const hasEveryWord = (model: MapModel, screen: Screen, words: readonly string[]) =>
-  hasEveryWordIn(`${screenLabel(screen)} ${model.modules.get(screen.id) ?? ""}`, words);
+const screenMatches = (model: MapModel, screen: Screen, words: readonly string[]) =>
+  hasEveryWord(`${screenLabel(screen)} ${model.modules.get(screen.id) ?? ""}`, words);
 
 /** The words of a search, in lowercase: each must be found for a screen to match. */
 const wordsOf = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -23,7 +23,8 @@ export function shownScreens(model: MapModel, module: string | undefined, query:
   const words = wordsOf(query);
   return model.order.filter(
     (screen) =>
-      (module === undefined || model.modules.get(screen.id) === module) && hasEveryWord(model, screen, words),
+      (module === undefined || model.modules.get(screen.id) === module) &&
+      screenMatches(model, screen, words),
   );
 }
 
@@ -43,14 +44,14 @@ export function shownUnreached(unreached: readonly UnreachedView[], query: strin
   const titles = viewTitles(unreached.map((view) => view.view));
   return unreached
     .map((view, index) => ({ title: titles[index] ?? view.view, view }))
-    .filter(({ title, view }) => hasEveryWordIn(`${title} ${view.view} ${view.source.file}`, words));
+    .filter(({ title, view }) => hasEveryWord(`${title} ${view.view} ${view.source.file}`, words));
 }
 
 /** The listed paths through a screen `query` matches; paths past the listed ones aren't searched. */
 export function shownPaths(model: MapModel, query: string): MapPath[] {
   if (!isSearch(query)) return model.paths;
   const words = wordsOf(query);
-  return model.paths.filter((path) => path.screens.some((screen) => hasEveryWord(model, screen, words)));
+  return model.paths.filter((path) => path.screens.some((screen) => screenMatches(model, screen, words)));
 }
 
 /** What's said when no path goes through a screen `query` matches. */
