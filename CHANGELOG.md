@@ -18,6 +18,11 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 - `@codual/constellation/explore`: `exploreApp` takes a `buildFolder`, to build the app in another tool's Runner cache
   and reuse its build; the token commands allowed stay in Constellation's own folder.
 
+### Added
+
+- Searching the gallery also lists the screens the code has that the map hasn't found yet, under the results, by
+  name, view or file; `onOpenCode` on `Gallery` adds a button that opens each one's code.
+
 ### Changed
 
 - A tap at a point is saved by the control's name or id only when no other control on screen has it.

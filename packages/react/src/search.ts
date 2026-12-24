@@ -1,15 +1,19 @@
-import { type Screen, screenLabel } from "@codual/constellation-core";
+import { type Screen, screenLabel, type UnreachedView, viewTitles } from "@codual/constellation-core";
 import type { MapModel } from "./map-model.js";
 import type { MapPath } from "./paths.js";
 
 /** Whether `query` searches for anything; an empty or blank one shows everything. */
 export const isSearch = (query: string) => query.trim() !== "";
 
-/** Whether a screen's name or module has every one of `words`, which are in lowercase. */
-function hasEveryWord(model: MapModel, screen: Screen, words: readonly string[]): boolean {
-  const text = `${screenLabel(screen)} ${model.modules.get(screen.id) ?? ""}`.toLowerCase();
-  return words.every((word) => text.includes(word));
+/** Whether `text` has every one of `words`, which are in lowercase, in any case. */
+function hasEveryWordIn(text: string, words: readonly string[]): boolean {
+  const lowercase = text.toLowerCase();
+  return words.every((word) => lowercase.includes(word));
 }
+
+/** Whether a screen's name or module has every one of `words`. */
+const hasEveryWord = (model: MapModel, screen: Screen, words: readonly string[]) =>
+  hasEveryWordIn(`${screenLabel(screen)} ${model.modules.get(screen.id) ?? ""}`, words);
 
 /** The words of a search, in lowercase: each must be found for a screen to match. */
 const wordsOf = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -21,6 +25,25 @@ export function shownScreens(model: MapModel, module: string | undefined, query:
     (screen) =>
       (module === undefined || model.modules.get(screen.id) === module) && hasEveryWord(model, screen, words),
   );
+}
+
+/** A screen the code declares that the map hasn't found yet, with the name people read for it. */
+export interface UnreachedMatch {
+  title: string;
+  view: UnreachedView;
+}
+
+/**
+ * The screens not found yet that `query` matches, by name, view or file, in the code's order; none when it searches
+ * for nothing. Names come from the whole list, so they read as they do where the missing screens are listed.
+ */
+export function shownUnreached(unreached: readonly UnreachedView[], query: string): UnreachedMatch[] {
+  if (!isSearch(query)) return [];
+  const words = wordsOf(query);
+  const titles = viewTitles(unreached.map((view) => view.view));
+  return unreached
+    .map((view, index) => ({ title: titles[index] ?? view.view, view }))
+    .filter(({ title, view }) => hasEveryWordIn(`${title} ${view.view} ${view.source.file}`, words));
 }
 
 /** The listed paths through a screen `query` matches; paths past the listed ones aren't searched. */

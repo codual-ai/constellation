@@ -1,10 +1,12 @@
+import type { UnreachedView } from "@codual/constellation-core";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Gallery } from "../src/gallery.js";
 import { mapModel } from "../src/map-model.js";
 import { PathList } from "../src/map-view.js";
-import { shownPaths, shownScreens } from "../src/search.js";
-import { sampleMap } from "./helpers/maps.js";
+import { shownPaths, shownScreens, shownUnreached } from "../src/search.js";
+import { checkedMap, sampleMap } from "./helpers/maps.js";
 import { withSetup } from "./helpers/setup.js";
 
 describe("search", () => {
@@ -49,5 +51,68 @@ describe("shownScreens and shownPaths", () => {
     const without = model.paths.filter((path) => !path.screens.some((each) => each.id === "detail"));
     for (const path of without) expect(through).not.toContain(path);
     expect(shownPaths(model, "  ")).toBe(model.paths);
+  });
+});
+
+const notReached = (view: string, file: string): UnreachedView => ({
+  view,
+  source: { file, line: 12 },
+  openedFrom: [],
+});
+
+describe("shownUnreached", () => {
+  const unreached = [
+    notReached("WMFActivityTabView", "App/Activity/WMFActivityTabView.swift"),
+    notReached("WMFDonateFormView", "App/Donate/WMFDonateFormView.swift"),
+    notReached("WMFAnalyticsInspector", "App/Debug/WMFAnalyticsInspector.swift"),
+  ];
+  const matched = (query: string) => shownUnreached(unreached, query).map((each) => each.view.view);
+
+  it("matches by every word of the name people read, the view or the file, in any case", () => {
+    expect(matched("activity TAB")).toEqual(["WMFActivityTabView"]);
+    expect(matched("wmfdonate")).toEqual(["WMFDonateFormView"]);
+    expect(matched("debug/")).toEqual(["WMFAnalyticsInspector"]);
+    expect(matched("view")).toEqual(["WMFActivityTabView", "WMFDonateFormView"]);
+    expect(matched("activity donate")).toEqual([]);
+  });
+
+  it("names each screen as the whole list does, and finds nothing for an empty search", () => {
+    expect(shownUnreached(unreached, "donate").map((each) => each.title)).toEqual(["Donate form"]);
+    expect(shownUnreached(unreached, "  ")).toEqual([]);
+  });
+});
+
+describe("Gallery's screens not found yet", () => {
+  const renderSearch = (query: string, onOpenCode?: () => void) =>
+    render(
+      <Gallery
+        model={mapModel(checkedMap())}
+        selectedId={undefined}
+        onShowPath={vi.fn()}
+        onSelect={vi.fn()}
+        query={query}
+        onOpenCode={onOpenCode}
+      />,
+      { wrapper: withSetup() },
+    );
+
+  it("lists the ones a search matches, says when only they match, and opens their code", async () => {
+    const onOpenCode = vi.fn();
+    renderSearch("about", onOpenCode);
+    expect(
+      screen.getByText("No screens on the map match “about”, but some not found yet do."),
+    ).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Not found yet · 1 match" });
+    expect(within(section).getByText("AboutScreen.swift:4")).toBeInTheDocument();
+    await userEvent.click(within(section).getByRole("button", { name: "Open code for About screen" }));
+    expect(onOpenCode).toHaveBeenCalledWith({ file: "App/AboutScreen.swift", line: 4 });
+  });
+
+  it("has no button to open code when the app can't, and no section when none match", () => {
+    const { unmount } = renderSearch("about");
+    expect(screen.queryByRole("button", { name: /Open code/ })).not.toBeInTheDocument();
+    unmount();
+    renderSearch("home");
+    expect(screen.queryByRole("region", { name: /Not found yet/ })).not.toBeInTheDocument();
   });
 });
