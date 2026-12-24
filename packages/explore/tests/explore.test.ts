@@ -96,6 +96,18 @@ describe("explore with a scripted agent over the MCP server", () => {
     expect(transcript).toBeUndefined();
   });
 
+  it("stops the agent at once when stopped, without waiting for its turn to end", async () => {
+    const stop = new AbortController();
+    const { result } = await scriptedRun(
+      [
+        { tool: "tap", args: { element: "Join a table" } },
+        { tool: "look", thinksForMs: 120_000 },
+      ],
+      { signal: stop.signal, onProgress: ({ actions }) => actions === 1 && stop.abort() },
+    );
+    expect(result.stop).toEqual({ kind: "interrupted" });
+  });
+
   it("keeps the step under way when the agent exits in the middle of it", async () => {
     const app = fakeApp(TABLES, "home");
     const slowTap = async (x: number, y: number) => {

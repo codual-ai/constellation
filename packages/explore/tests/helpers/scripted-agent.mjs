@@ -15,7 +15,8 @@ const transport = new StreamableHTTPClientTransport(new URL(MCP_URL), {
 const client = new Client({ name: "scripted-agent", version: "0.0.0" });
 await client.connect(transport);
 record({ tools: (await client.listTools()).tools.map((tool) => tool.name) });
-for (const { tool, args, leavesAfterMs } of JSON.parse(CALLS)) {
+for (const { tool, args, leavesAfterMs, thinksForMs } of JSON.parse(CALLS)) {
+  if (thinksForMs !== undefined) await new Promise((resolve) => setTimeout(resolve, thinksForMs));
   if (leavesAfterMs !== undefined) setTimeout(() => process.exit(0), leavesAfterMs);
   const result = await client.callTool({ name: tool, arguments: args ?? {} });
   record({
