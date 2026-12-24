@@ -23,7 +23,9 @@ describe("search", () => {
       />,
       { wrapper: withSetup() },
     );
-    expect(screen.getByText(new RegExp(`match “${name.toUpperCase()}”`))).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(`(1 screen matches|screens match) “${name.toUpperCase()}”`)),
+    ).toBeInTheDocument();
     const tiles = within(screen.getAllByRole("list")[0]!).getAllByRole("listitem");
     expect(tiles.length).toBeGreaterThan(0);
     expect(tiles.length).toBeLessThan(model.order.length);
@@ -118,6 +120,7 @@ describe("Gallery's screens not found yet", () => {
     expect(screen.queryByRole("button", { name: /Open code/ })).not.toBeInTheDocument();
     unmount();
     renderSearch("home");
+    expect(screen.getByText("1 screen matches “home”")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Not found yet/ })).not.toBeInTheDocument();
   });
 

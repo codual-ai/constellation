@@ -144,7 +144,7 @@ function matchesText(onMap: number, unreached: number, query: string): string {
   const searched = `“${query.trim()}”`;
   if (onMap === 0 && unreached > 0)
     return `No screens on the map match ${searched}, but some not found yet do.`;
-  return `${counted(onMap, "screen")} match ${searched}`;
+  return `${counted(onMap, "screen")} ${onMap === 1 ? "matches" : "match"} ${searched}`;
 }
 
 const scrollToScreen = (screenId: string) =>
