@@ -5,6 +5,13 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.8.0 - 2026-12-25
+
+### Added
+
+- `@codual/constellation/react`: gallery search also matches screens the code has but the map hasn't found yet, listed
+  under the results by name and file, with an Open code button when the app passes `onOpenCode`.
+
 ## 0.7.1 - 2026-12-24
 
 ### Fixed
