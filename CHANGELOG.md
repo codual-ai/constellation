@@ -5,6 +5,12 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.7.1 - 2026-12-24
+
+### Fixed
+
+- A run stopped by its signal stops the agent at once, instead of giving it up to a minute to end its turn.
+
 ## 0.7.0 - 2026-12-24
 
 ### Added

@@ -12,6 +12,8 @@ export interface ScriptedCall {
   args?: Record<string, unknown>;
   /** Exits this long after making the call, answered or not. */
   leavesAfterMs?: number;
+  /** Thinks this long before making the call, as an agent in a long turn does. */
+  thinksForMs?: number;
 }
 
 /** An agent that makes `calls` in order and reports a cost the way Claude Code does. */

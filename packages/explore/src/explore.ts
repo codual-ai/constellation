@@ -24,7 +24,7 @@ import type { User } from "./user.js";
 export const DEFAULT_BUDGET: Budget = { maxActions: 200, maxActionsWithoutNewScreen: 25 };
 /**
  * How long an agent told to stop gets to finish its turn before it is stopped; long enough for a turn with a large
- * context, since only an agent that ends by itself reports what it cost.
+ * context, since only an agent that ends by itself reports what it cost. A run stopped by its signal doesn't wait.
  */
 const WIND_DOWN_MS = 60_000;
 const ERROR_LINES = 5;
@@ -155,10 +155,17 @@ async function runAgent(
     const meter = agent.meter();
     const running = startAgent(command, { folder, passEnv: agent.passEnv, onLine: meter.read });
     const exited = running.exited.finally(() => exploration.finish({ kind: "agent-exited" }));
+    // Ends the wait for the agent's turn: once the agent is gone, or at once when whoever runs this stops it.
+    const waitOver = new AbortController();
+    const stopsWaiting = options.signal
+      ? AbortSignal.any([options.signal, waitOver.signal])
+      : waitOver.signal;
     try {
       await exploration.stopped;
-      await Promise.race([exited, delay(WIND_DOWN_MS)]);
+      const turnEnds = delay(WIND_DOWN_MS, undefined, { signal: stopsWaiting }).catch(() => {});
+      await Promise.race([exited, turnEnds]);
     } finally {
+      waitOver.abort();
       running.stop();
     }
     return { exit: await exited, spend: meter.spend() };
