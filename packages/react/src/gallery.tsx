@@ -1,4 +1,10 @@
-import { LOOKS_NEXT_TIME, missingText, type Screen, screenLabel } from "@codual/constellation-core";
+import {
+  LOOKS_NEXT_TIME,
+  missingText,
+  type Screen,
+  type Source,
+  screenLabel,
+} from "@codual/constellation-core";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { CappedNote } from "./capped-note.js";
 import { coverState, exploredAt } from "./map-facts.js";
@@ -11,7 +17,8 @@ import { Phone } from "./phone.js";
 import { ScreenActions } from "./screen-actions.js";
 import { screenAnchor } from "./screen-anchor.js";
 import { ScreenNameField } from "./screen-name-field.js";
-import { isSearch, noMatchingPaths, shownPaths, shownScreens } from "./search.js";
+import { isSearch, noMatchingPaths, shownPaths, shownScreens, shownUnreached } from "./search.js";
+import { UnreachedResults } from "./unreached-results.js";
 import { counted, timeAgo } from "./words.js";
 
 /** How many of the missing screens' areas the closed line names; opening it lists every screen. */
@@ -25,19 +32,33 @@ interface GalleryProps {
   onSelect: (screenId: string) => void;
   /** Shows only this module's screens, and no paths, which run across modules; undefined shows the whole app. */
   module?: string | undefined;
-  /** Shows only the screens and paths it matches, by a screen's name or module; empty shows them all. */
+  /**
+   * Shows only the screens and paths it matches, by a screen's name or module; empty shows them all. Searching the
+   * whole app, with no module, also lists the screens not found yet it matches, under the results.
+   */
   query?: string;
+  /** Opens the code of a screen not found yet, from the search's results; without it, they have no button for it. */
+  onOpenCode?: ((source: Source) => void) | undefined;
 }
 
 /**
  * The screens of the app, or of one module, that match the search, as large pictures nearest the start first; then,
  * for the whole app, the paths through them.
  */
-export function Gallery({ model, selectedId, onShowPath, onSelect, module, query = "" }: GalleryProps) {
+export function Gallery({
+  model,
+  selectedId,
+  onShowPath,
+  onSelect,
+  module,
+  query = "",
+  onOpenCode,
+}: GalleryProps) {
   const { map, total } = model;
   const isSearching = isSearch(query);
   const isWholeApp = module === undefined && !isSearching;
   const screens = shownScreens(model, module, query);
+  const unreached = module === undefined ? shownUnreached(map.code?.unreached ?? [], query) : [];
   const paths = shownPaths(model, query);
   const noPathsMessage = isSearching
     ? noMatchingPaths(query)
@@ -60,7 +81,7 @@ export function Gallery({ model, selectedId, onShowPath, onSelect, module, query
         <section aria-labelledby="screens-title">
           <SectionTitle id="screens-title" title="Screens">
             {isSearching
-              ? `${counted(screens.length, "screen")} match “${query.trim()}”`
+              ? matchesText(screens.length, unreached.length, query)
               : `${counted(screens.length, "screen")} found in ${module ?? map.app.name}`}
             {!isSearching && explored && ` · updated ${timeAgo(explored)}`}
           </SectionTitle>
@@ -75,6 +96,7 @@ export function Gallery({ model, selectedId, onShowPath, onSelect, module, query
               </li>
             ))}
           </ul>
+          {unreached.length > 0 && <UnreachedResults screens={unreached} onOpenCode={onOpenCode} />}
         </section>
         {isWholeApp && map.code && map.code.unreached.length > 0 && (
           <section aria-label="Not on the map yet">
@@ -115,6 +137,14 @@ export function Gallery({ model, selectedId, onShowPath, onSelect, module, query
       </div>
     </div>
   );
+}
+
+/** How many screens on the map `query` matches; when none do but some not found yet do, it says so. */
+function matchesText(onMap: number, unreached: number, query: string): string {
+  const searched = `“${query.trim()}”`;
+  if (onMap === 0 && unreached > 0)
+    return `No screens on the map match ${searched}, but some not found yet do.`;
+  return `${counted(onMap, "screen")} ${onMap === 1 ? "matches" : "match"} ${searched}`;
 }
 
 const scrollToScreen = (screenId: string) =>

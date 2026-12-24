@@ -4,7 +4,7 @@
 // "@codual/constellation/react/styles.css" from a Tailwind CSS v4 stylesheet too; that file lists the theme
 // variables the views use.
 
-export { type ConstellationMap, type Screen, screenLabel } from "@codual/constellation-core";
+export { type ConstellationMap, type Screen, type Source, screenLabel } from "@codual/constellation-core";
 export {
   Gallery,
   type MapChoices,

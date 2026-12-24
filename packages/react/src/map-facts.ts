@@ -93,6 +93,9 @@ export function untriedElements(screen: Screen): UntriedElement[] {
 
 const seenTime = (state: ScreenState) => Date.parse(state.seenAt);
 
+/** Where in the code, in full: "App/Game/GameScreen.swift:96". */
+export const sourcePlace = ({ file, line }: Source) => `${file}:${line}`;
+
 /** Where in the code, short: "GameScreen.swift:96". */
 export const codeLine = ({ file, line }: Source) => `${file.split("/").at(-1)}:${line}`;
 
