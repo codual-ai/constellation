@@ -63,7 +63,7 @@ const notReached = (view: string, file: string): UnreachedView => ({
 describe("shownUnreached", () => {
   const unreached = [
     notReached("WMFActivityTabView", "App/Activity/WMFActivityTabView.swift"),
-    notReached("WMFDonateFormView", "App/Donate/WMFDonateFormView.swift"),
+    notReached("WMFDonateFormView", "App/Payments/Checkout.swift"),
     notReached("WMFAnalyticsInspector", "App/Debug/WMFAnalyticsInspector.swift"),
   ];
   const matched = (query: string) => shownUnreached(unreached, query).map((each) => each.view.view);
@@ -73,6 +73,7 @@ describe("shownUnreached", () => {
     expect(matched("wmfdonate")).toEqual(["WMFDonateFormView"]);
     expect(matched("debug/")).toEqual(["WMFAnalyticsInspector"]);
     expect(matched("view")).toEqual(["WMFActivityTabView", "WMFDonateFormView"]);
+    expect(matched("checkout")).toEqual(["WMFDonateFormView"]);
     expect(matched("activity donate")).toEqual([]);
   });
 
@@ -83,10 +84,11 @@ describe("shownUnreached", () => {
 });
 
 describe("Gallery's screens not found yet", () => {
-  const renderSearch = (query: string, onOpenCode?: () => void) =>
+  const renderSearch = (query: string, onOpenCode?: () => void, module?: string) =>
     render(
       <Gallery
         model={mapModel(checkedMap())}
+        module={module}
         selectedId={undefined}
         onShowPath={vi.fn()}
         onSelect={vi.fn()}
@@ -104,7 +106,9 @@ describe("Gallery's screens not found yet", () => {
     ).toBeInTheDocument();
     const section = screen.getByRole("region", { name: "Not found yet · 1 match" });
     expect(within(section).getByText("AboutScreen.swift:4")).toBeInTheDocument();
-    await userEvent.click(within(section).getByRole("button", { name: "Open code for About screen" }));
+    await userEvent.click(
+      within(section).getByRole("button", { name: "Open code for About screen, App/AboutScreen.swift:4" }),
+    );
     expect(onOpenCode).toHaveBeenCalledWith({ file: "App/AboutScreen.swift", line: 4 });
   });
 
@@ -114,5 +118,37 @@ describe("Gallery's screens not found yet", () => {
     unmount();
     renderSearch("home");
     expect(screen.queryByRole("region", { name: /Not found yet/ })).not.toBeInTheDocument();
+  });
+
+  it("lists them under screens on the map that match too, and not within a module", () => {
+    const { unmount } = renderSearch("s");
+    expect(screen.getByText(/^\d+ screens match “s”$/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Not found yet · 1 match" })).toBeInTheDocument();
+    unmount();
+    renderSearch("about", undefined, "Settings");
+    expect(screen.queryByRole("region", { name: /Not found yet/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps each row its own when two screens share a file and line", () => {
+    const at = (view: string, line: number) => ({
+      ...notReached(view, "App/Main.swift"),
+      source: { file: "App/Main.swift", line },
+    });
+    const base = checkedMap();
+    const model = mapModel({
+      ...base,
+      code: { views: 3, unreached: [at("HelloView", 1), at("HelpView", 1), at("HomeView", 2)] },
+    });
+    const gallery = (query: string) => (
+      <Gallery model={model} selectedId={undefined} onShowPath={vi.fn()} onSelect={vi.fn()} query={query} />
+    );
+    const { rerender } = render(gallery("h"), { wrapper: withSetup() });
+    rerender(gallery("hom"));
+    const section = screen.getByRole("region", { name: "Not found yet · 1 match" });
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual(["HomeMain.swift:2"]);
   });
 });

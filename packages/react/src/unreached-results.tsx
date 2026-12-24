@@ -17,7 +17,10 @@ export function UnreachedResults({ screens, onOpenCode }: UnreachedResultsProps)
       </h3>
       <ul className="max-w-2xl divide-y divide-border rounded-lg border border-border">
         {screens.map(({ title, view }) => (
-          <li key={`${view.source.file}:${view.source.line}`} className="flex items-center gap-3 px-3 py-2.5">
+          <li
+            key={`${view.view} ${view.source.file}:${view.source.line}`}
+            className="flex items-center gap-3 px-3 py-2.5"
+          >
             <span
               aria-hidden="true"
               className="h-10 w-5 shrink-0 rounded border border-dashed border-border"
@@ -34,7 +37,7 @@ export function UnreachedResults({ screens, onOpenCode }: UnreachedResultsProps)
             {onOpenCode && (
               <button
                 type="button"
-                aria-label={`Open code for ${title}`}
+                aria-label={`Open code for ${title}, ${view.source.file}:${view.source.line}`}
                 onClick={() => onOpenCode(view.source)}
                 className="shrink-0 rounded-full border border-border px-3 py-1 text-xs hover:bg-accent"
               >

@@ -33,11 +33,11 @@ interface GalleryProps {
   /** Shows only this module's screens, and no paths, which run across modules; undefined shows the whole app. */
   module?: string | undefined;
   /**
-   * Shows only the screens and paths it matches, by a screen's name or module, and for the whole app the screens
-   * not found yet it matches too; empty shows them all.
+   * Shows only the screens and paths it matches, by a screen's name or module; empty shows them all. Searching the
+   * whole app, with no module, also lists the screens not found yet it matches, under the results.
    */
   query?: string;
-  /** Opens the code of a screen not found yet; without it, those screens have no button for it. */
+  /** Opens the code of a screen not found yet, from the search's results; without it, they have no button for it. */
   onOpenCode?: ((source: Source) => void) | undefined;
 }
 
