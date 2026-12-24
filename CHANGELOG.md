@@ -7,6 +7,11 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 
 ## Unreleased
 
+### Added
+
+- `@codual/constellation/explore`: `exploreApp` takes a `buildFolder`, to build the app in another tool's Runner cache
+  and reuse its build; the token commands allowed stay in Constellation's own folder.
+
 ### Changed
 
 - A tap at a point is saved by the control's name or id only when no other control on screen has it.

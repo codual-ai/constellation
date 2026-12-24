@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { serveMap } from "@codual/constellation-server";
@@ -11,6 +11,7 @@ import { type ExploreStage, exploreApp } from "../src/explore-app.js";
 import { map } from "../src/map.js";
 import { errorMessage, HELP } from "../src/reply.js";
 import { run } from "../src/run.js";
+import { cacheFolder } from "../src/runner.js";
 
 vi.mock("@codual/runner", { spy: true });
 vi.mock("@codual/constellation-server", { spy: true });
@@ -207,6 +208,28 @@ it("an app that runs exploring hears that it's building, and why it failed", asy
     "Nothing is built here.",
   );
   expect(stages).toEqual([{ kind: "building", simulatorName: "Codual Test iPhone" }]);
+});
+
+it("an app that runs exploring can have it build where another tool built the app", async () => {
+  const folder = await tempFolder();
+  const builds = await tempFolder();
+  await expect(exploreApp(folder)).rejects.toThrow("Nothing is built here.");
+  expect(createRunner).toHaveBeenLastCalledWith(expect.objectContaining({ cacheDir: cacheFolder() }));
+  await expect(exploreApp(folder, { buildFolder: builds })).rejects.toThrow("Nothing is built here.");
+  expect(createRunner).toHaveBeenLastCalledWith(
+    expect.objectContaining({ name: "Constellation", cacheDir: builds }),
+  );
+});
+
+it("an app building elsewhere still takes token approvals only from Constellation's own folder", async () => {
+  const folder = await projectWithConfig(JSON.stringify({ login: { tokenCommand: "echo token" } }));
+  const builds = await tempFolder();
+  const approved = { [await realpath(folder)]: "echo token" };
+  await writeFile(path.join(builds, "approved-token-commands.json"), JSON.stringify(approved));
+  await expect(exploreApp(folder, { buildFolder: builds })).rejects.toThrow(
+    /no one is at a terminal to approve it/,
+  );
+  expect(createRunner).not.toHaveBeenCalled();
 });
 
 it("an app that can't approve a token command never has it run", async () => {
