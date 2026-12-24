@@ -155,12 +155,17 @@ async function runAgent(
     const meter = agent.meter();
     const running = startAgent(command, { folder, passEnv: agent.passEnv, onLine: meter.read });
     const exited = running.exited.finally(() => exploration.finish({ kind: "agent-exited" }));
+    // Ends the wait for the agent's turn: once the agent is gone, or at once when whoever runs this stops it.
+    const waitOver = new AbortController();
+    const stopsWaiting = options.signal
+      ? AbortSignal.any([options.signal, waitOver.signal])
+      : waitOver.signal;
     try {
       await exploration.stopped;
-      // Stopped by whoever runs it, the agent is stopped at once rather than given its turn to finish.
-      const turnEnds = delay(WIND_DOWN_MS, undefined, { signal: options.signal }).catch(() => {});
+      const turnEnds = delay(WIND_DOWN_MS, undefined, { signal: stopsWaiting }).catch(() => {});
       await Promise.race([exited, turnEnds]);
     } finally {
+      waitOver.abort();
       running.stop();
     }
     return { exit: await exited, spend: meter.spend() };
