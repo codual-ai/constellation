@@ -1,32 +1,40 @@
 // Exploring for programs that run it themselves: the same run as `constellation explore`, without a terminal.
 import path from "node:path";
-import { type CheckResult, checkProject } from "@codual/constellation-code";
 import { MAP_FOLDER } from "@codual/constellation-core";
 import {
   AGENTS,
   type AgentName,
   type ApproveTokenCommand,
   type ExploreProgress,
-  type ExploreResult,
   explore,
   type Focus,
   isOnPath,
+  lostAppKind,
+  openingErrorKind,
   readLogin,
   type User,
 } from "@codual/constellation-explore";
+import type { RunningApp } from "@codual/runner";
+import { checkCode, checkedRun, type ExploredApp } from "./code-check.js";
+import { classified, ExploreError } from "./explore-error.js";
 import { cacheFolder, runnerFor } from "./runner.js";
 import { approveTokenCommand } from "./token-command-approval.js";
 import { askForViewControllers } from "./view-controllers.js";
 
 export type {
+  AgentError,
   AgentName,
   ApproveTokenCommand,
   ExploreProgress,
   ExploreResult,
   Focus,
+  NeedsYou,
   SignInAnswer,
   User,
 } from "@codual/constellation-explore";
+
+export type { CodeCheck, ExploredApp } from "./code-check.js";
+export { ExploreError, type ExploreErrorKind } from "./explore-error.js";
 
 export const DEFAULT_MINUTES = 10;
 
@@ -41,6 +49,8 @@ export type ExploreStage =
 export interface ExploreAppOptions {
   /** The coding agent that explores, on the user's own account. */
   agent?: AgentName;
+  /** The model the agent runs, by the agent's own id for it; the agent's default when not given. */
+  model?: string;
   focus?: Focus;
   /** The longest the agent explores; building isn't counted, nor is waiting for `user`. */
   minutes?: number;
@@ -63,57 +73,72 @@ export interface ExploreAppOptions {
   onProgress?: (progress: ExploreProgress) => void;
 }
 
-/** The map tied to the code, or why it couldn't be, such as no screens found in the code. */
-export type CodeCheck = { kind: "checked"; result: CheckResult } | { kind: "failed"; reason: string };
-
-export interface ExploredApp extends ExploreResult {
-  code: CodeCheck;
-}
-
 /**
  * Builds the app in `folder`, opens it on Constellation's own simulator, lets the agent explore it, and ties the map
- * to the code. The map file is up to date after every step. Fails when the app can't be built or opened, or the
- * agent isn't installed; an agent that fails later is in the result, beside the map found until then.
+ * to the code. The map file is up to date after every step. Fails with an `ExploreError`, whose kind says why, when
+ * the agent isn't installed, the app can't be built or opened, or the app or device stops answering; an agent that
+ * fails later is in the result as `agentError`, with its own kind, beside the map found until then.
  */
 export async function exploreApp(folder: string, options: ExploreAppOptions = {}): Promise<ExploredApp> {
   const { agent = "claude", focus = "everything", minutes = DEFAULT_MINUTES, onStage, signal } = options;
   if (!(await isOnPath(AGENTS[agent].program))) {
-    throw new Error(`${agent} isn't installed, or isn't on your PATH. Install it, or choose another agent.`);
+    throw new ExploreError(
+      "agent-missing",
+      `${agent} isn't installed, or isn't on your PATH. Install it, or choose another agent.`,
+    );
   }
   const mapFolder = options.mapFolder ?? path.join(folder, MAP_FOLDER);
-  const { launch, secretVariables } = await readLogin(
-    folder,
-    process.env,
-    options.approveTokenCommand ?? onlyApprovedBefore(folder),
+  const approve = options.approveTokenCommand ?? onlyApprovedBefore(folder);
+  const { launch, secretVariables } = await classified(
+    readLogin(folder, process.env, approve),
+    () => undefined,
+    signal,
   );
   const runner = runnerFor(secretVariables, options.buildFolder);
   onStage?.({ kind: "building", simulatorName: runner.simulatorName });
-  const running = await runner.openApp(folder, { launch, ...(signal === undefined ? {} : { signal }) });
+  const opening = runner.openApp(folder, { launch, ...(signal === undefined ? {} : { signal }) });
+  const running = await classified(opening, openingErrorKind, signal);
+  let explored: ExploredApp;
   try {
-    const controllers = await askForViewControllers(running, signal);
-    try {
-      const canAsk = controllers.kind === "asking";
-      onStage?.({ kind: "exploring", noControllers: canAsk ? undefined : controllers.reason });
-      const result = await explore({
-        app: running,
-        appName: running.app.scheme,
-        mapFolder,
-        agent: AGENTS[agent],
-        focus,
-        minutes,
-        signal,
-        user: options.user,
-        askController: canAsk ? controllers.ask : undefined,
-        onProgress: options.onProgress,
-      });
-      onStage?.({ kind: "checking" });
-      const code = await checkCode(folder, mapFolder);
-      return { ...result, map: code.kind === "checked" ? code.result.map : result.map, code };
-    } finally {
-      if (controllers.kind === "asking") await controllers.stop();
-    }
+    explored = await exploreOpenApp(running, folder, { ...options, agent, focus, minutes, mapFolder });
+  } catch (error) {
+    // The run's own error is the one to hear, not one closing the app after it gave.
+    await running.close().catch(() => undefined);
+    throw error;
+  }
+  await classified(running.close(), lostAppKind, signal);
+  return explored;
+}
+
+/** Explores the open app and ties the map to the code; the app is closed by whoever opened it. */
+async function exploreOpenApp(
+  running: RunningApp,
+  folder: string,
+  options: ExploreAppOptions & Required<Pick<ExploreAppOptions, "agent" | "focus" | "minutes" | "mapFolder">>,
+): Promise<ExploredApp> {
+  const { signal, mapFolder } = options;
+  const controllers = await askForViewControllers(running, signal);
+  try {
+    const canAsk = controllers.kind === "asking";
+    options.onStage?.({ kind: "exploring", noControllers: canAsk ? undefined : controllers.reason });
+    const exploring = explore({
+      app: running,
+      appName: running.app.scheme,
+      mapFolder,
+      agent: AGENTS[options.agent],
+      model: options.model,
+      focus: options.focus,
+      minutes: options.minutes,
+      signal,
+      user: options.user,
+      askController: canAsk ? controllers.ask : undefined,
+      onProgress: options.onProgress,
+    });
+    const result = await classified(exploring, lostAppKind, signal);
+    options.onStage?.({ kind: "checking" });
+    return await checkedRun(result, () => checkCode(folder, mapFolder));
   } finally {
-    await running.close();
+    if (controllers.kind === "asking") await controllers.stop();
   }
 }
 
@@ -127,11 +152,3 @@ const onlyApprovedBefore =
       terminal: undefined,
       signal: new AbortController().signal,
     });
-
-async function checkCode(folder: string, mapFolder: string): Promise<CodeCheck> {
-  try {
-    return { kind: "checked", result: await checkProject(folder, mapFolder) };
-  } catch (error) {
-    return { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
-  }
-}

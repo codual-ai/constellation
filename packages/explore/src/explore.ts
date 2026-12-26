@@ -5,13 +5,17 @@ import { setTimeout as delay } from "node:timers/promises";
 import {
   type ConstellationMap,
   type ControllerName,
+  FIRST_CURRENT_IDS_VERSION,
   MAP_FILE,
   parseMap,
   serializeMap,
+  shownScreenCount,
   viewTitles,
 } from "@codual/constellation-core";
+import { type AgentError, agentError, isSignedOutLine } from "./agent-error.js";
 import { type AgentExit, startAgent } from "./agent-process.js";
 import type { AgentAdapter, Spend } from "./agents.js";
+import { carryDecisions } from "./carry-decisions.js";
 import { Exploration, type ExploredApp } from "./exploration.js";
 import { explorationInstruction, type Focus } from "./instruction.js";
 import { recordLaunchScreen } from "./launch.js";
@@ -27,7 +31,6 @@ export const DEFAULT_BUDGET: Budget = { maxActions: 200, maxActionsWithoutNewScr
  * context, since only an agent that ends by itself reports what it cost. A run stopped by its signal doesn't wait.
  */
 const WIND_DOWN_MS = 60_000;
-const ERROR_LINES = 5;
 
 export interface ExploreOptions {
   app: ExploredApp;
@@ -35,6 +38,8 @@ export interface ExploreOptions {
   /** Where the map file and its images are written; a map already there is carried on from. */
   mapFolder: string;
   agent: AgentAdapter;
+  /** The model the agent runs, by the agent's own id for it; the agent's default when not given. */
+  model?: string | undefined;
   focus: Focus;
   minutes: number;
   budget?: Budget;
@@ -51,23 +56,34 @@ export interface ExploreOptions {
 }
 
 export interface ExploreProgress {
-  /** The screens on the map, an earlier run's included. */
+  /** The screens on the map, an earlier run's included, counted as the map page shows them. */
   screens: number;
   actions: number;
 }
 
+/**
+ * What a run leaves for the user to do, so a host can show it as needing them rather than as a normal finish: sign in
+ * on a sign-in screen exploring stopped at, or skipped with no one to ask, or see why the map couldn't be tied to the
+ * code.
+ */
+export type NeedsYou = { kind: "sign-in" } | { kind: "code-check-failed"; reason: string };
+
 export interface ExploreResult {
   stop: StopReason;
   map: ConstellationMap;
+  /** The screens on the map, counted as the map page shows them: one per code view. */
+  screens: number;
   actions: number;
   /** Whether a sign-in screen was skipped because there was no user to ask. */
   skippedSignInUnasked: boolean;
+  /** What is left for the user to do; empty when nothing is. */
+  needsYou: NeedsYou[];
   seconds: number;
   /** Undefined when the agent didn't run or didn't say. */
   spend: Spend | undefined;
   mapFile: string;
-  /** The agent's last error lines, when it failed. */
-  agentError: string | undefined;
+  /** How the agent failed, with its last error lines, when it did. */
+  agentError: AgentError | undefined;
 }
 
 /**
@@ -86,21 +102,28 @@ export async function explore(options: ExploreOptions): Promise<ExploreResult> {
   const onStep = async () => {
     const map = exploration.map();
     await saveMap(mapFile, map);
-    options.onProgress?.({ screens: map.screens.length, actions: exploration.actions });
+    options.onProgress?.({ screens: shownScreenCount(map), actions: exploration.actions });
   };
   const exploration = new Exploration({ ...options, budget, previous, user, onStep });
   const interrupt = () => exploration.finish({ kind: "interrupted" });
   if (options.signal?.aborted === true) interrupt();
   options.signal?.addEventListener("abort", interrupt);
   try {
-    const first = await exploration.firstLook(() =>
-      recordLaunchScreen(exploration, options.app, options.mapFolder),
-    );
+    const firstStop = await exploration
+      .firstLook(() => recordLaunchScreen(exploration, options.app, options.mapFolder))
+      .then(
+        ({ stop }) => stop,
+        (error: unknown) => {
+          // Losing the app at the first look ends exploring like any other step, with what was seen saved.
+          if (exploration.stopReason?.kind === "app-lost") return exploration.stopReason;
+          throw error;
+        },
+      );
     const run =
-      first.stop === undefined
+      firstStop === undefined
         ? await runAgent(exploration, limit, { ...options, budget, missing: missingScreens(previous) })
         : undefined;
-    return await finishRun(exploration, options, { startedAt, mapFile, run });
+    return await finishRun(exploration, options, { startedAt, mapFile, previous, run });
   } finally {
     options.signal?.removeEventListener("abort", interrupt);
   }
@@ -109,30 +132,45 @@ export async function explore(options: ExploreOptions): Promise<ExploreResult> {
 interface Run {
   exit: AgentExit;
   spend: Spend | undefined;
+  /** Whether the agent said, in what it printed as it worked, that it has no account to use. */
+  saidSignedOut: boolean;
+}
+
+interface Finishing {
+  startedAt: number;
+  mapFile: string;
+  /** The map the run started from, if any. */
+  previous: ConstellationMap | undefined;
+  run: Run | undefined;
 }
 
 async function finishRun(
   exploration: Exploration,
   options: ExploreOptions,
-  { startedAt, mapFile, run }: { startedAt: number; mapFile: string; run: Run | undefined },
+  { startedAt, mapFile, previous, run }: Finishing,
 ): Promise<ExploreResult> {
   const stop = await exploration.stopped;
   // A step under way when exploring stopped still belongs on the map.
   await exploration.idle();
   const map = exploration.map();
   await saveMap(mapFile, map);
+  if (previous !== undefined && previous.version < FIRST_CURRENT_IDS_VERSION) {
+    await carryDecisions(options.mapFolder, previous.screens, map.screens);
+  }
   return {
     stop,
     map,
+    screens: shownScreenCount(map),
     actions: exploration.actions,
     skippedSignInUnasked: exploration.skippedSignInUnasked,
+    needsYou: stop.kind === "sign-in" || exploration.signInNeeded ? [{ kind: "sign-in" }] : [],
     seconds: Math.round((Date.now() - startedAt) / 1000),
     spend: run?.spend,
     mapFile,
     // An agent stopped for another reason may exit with an error from being stopped; that's not news.
     agentError:
       run !== undefined && stop.kind === "agent-exited"
-        ? agentError(options.agent.name, run.exit)
+        ? agentError(options.agent.name, run.exit, { saidSignedOut: run.saidSignedOut })
         : undefined,
   };
 }
@@ -148,12 +186,18 @@ async function runAgent(
   const folder = await mkdtemp(path.join(tmpdir(), "constellation-agent-"));
   limit.start();
   try {
-    const command = agent.command(explorationInstruction({ focus, minutes, budget, missing }), served.server);
+    const instruction = explorationInstruction({ focus, minutes, budget, missing });
+    const command = agent.command(instruction, served.server, { model: options.model });
     for (const file of command.files) {
       await writeFile(path.join(folder, file.path), file.text, { mode: 0o600 });
     }
     const meter = agent.meter();
-    const running = startAgent(command, { folder, passEnv: agent.passEnv, onLine: meter.read });
+    let saidSignedOut = false;
+    const onLine = (line: string) => {
+      meter.read(line);
+      saidSignedOut ||= isSignedOutLine(line);
+    };
+    const running = startAgent(command, { folder, passEnv: agent.passEnv, onLine });
     const exited = running.exited.finally(() => exploration.finish({ kind: "agent-exited" }));
     // Ends the wait for the agent's turn: once the agent is gone, or at once when whoever runs this stops it.
     const waitOver = new AbortController();
@@ -161,14 +205,17 @@ async function runAgent(
       ? AbortSignal.any([options.signal, waitOver.signal])
       : waitOver.signal;
     try {
-      await exploration.stopped;
-      const turnEnds = delay(WIND_DOWN_MS, undefined, { signal: stopsWaiting }).catch(() => {});
-      await Promise.race([exited, turnEnds]);
+      const stop = await exploration.stopped;
+      // With the app gone there is nothing left for the agent to do, so it isn't given its turn.
+      if (stop.kind !== "app-lost") {
+        const turnEnds = delay(WIND_DOWN_MS, undefined, { signal: stopsWaiting }).catch(() => {});
+        await Promise.race([exited, turnEnds]);
+      }
     } finally {
       waitOver.abort();
       running.stop();
     }
-    return { exit: await exited, spend: meter.spend() };
+    return { exit: await exited, spend: meter.spend(), saidSignedOut };
   } finally {
     limit.clear();
     await served.close();
@@ -195,11 +242,4 @@ async function saveMap(mapFile: string, map: ConstellationMap): Promise<void> {
   const written = `${mapFile}.${process.pid}.tmp`;
   await writeFile(written, serializeMap(map));
   await rename(written, mapFile);
-}
-
-function agentError(name: string, exit: AgentExit): string | undefined {
-  if (exit.outcome === "failed-to-start") return `${name} couldn't start (${exit.reason}). Is it installed?`;
-  if (exit.code === 0 || exit.code === null) return undefined;
-  const lines = exit.stderr.trim().split("\n").slice(-ERROR_LINES).join("\n");
-  return `${name} stopped with an error${lines === "" ? "." : `:\n${lines}`}`;
 }

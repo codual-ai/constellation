@@ -38,7 +38,7 @@ export function explorationInstruction({ focus, minutes, budget, missing = [] }:
     "- When a field needs text, type short made-up test data, never real personal details.",
     `- You have ${minutes} minutes and at most ${budget.maxActions} actions. Exploring stops by itself after ${budget.maxActionsWithoutNewScreen} actions in a row find no new screen.`,
     `- Use all the time you have. done is refused while anything is untried and time is left, unless the reason starts "${BLOCKED}" (such as "${BLOCKED} needs sign-in" or "${BLOCKED} only risky elements are left").`,
-    "- When nothing is left, or a tool says exploring has stopped, call done with one sentence on what you covered.",
+    "- When nothing is left, or a tool says exploring has stopped, call done with one sentence on what you covered. Set needsSignIn when part of the app you saw needs signing in, such as a sign-in or join button you couldn't get past.",
   ];
   if (missing.length > 0) lines.push(missingLine(missing));
   return lines.join("\n");

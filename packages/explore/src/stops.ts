@@ -5,6 +5,8 @@ export interface Budget {
   maxActionsWithoutNewScreen: number;
 }
 
+import type { LostAppKind } from "./runner-errors.js";
+
 /** Why an exploration ended. */
 export type StopReason =
   | { kind: "done"; reason: string }
@@ -14,7 +16,9 @@ export type StopReason =
   | { kind: "nothing-new" }
   | { kind: "sign-in" }
   | { kind: "agent-exited" }
-  | { kind: "interrupted" };
+  | { kind: "interrupted" }
+  /** The app closed, or the device stopped answering, so nothing more can be done in it. */
+  | { kind: "app-lost"; error: LostAppKind; message: string };
 
 /** Each way exploring stops: what to tell the agent and the user, and why elements were left untried. */
 const STOPS: Readonly<Record<StopReason["kind"], { sentence: string; leftUntried: string }>> = {
@@ -32,6 +36,10 @@ const STOPS: Readonly<Record<StopReason["kind"], { sentence: string; leftUntried
   "sign-in": { sentence: "The app asks to sign in.", leftUntried: "stopped at sign-in" },
   "agent-exited": { sentence: "The agent stopped.", leftUntried: "the agent stopped" },
   interrupted: { sentence: "You stopped it.", leftUntried: "you stopped it" },
+  "app-lost": {
+    sentence: "The app closed, or the device stopped answering.",
+    leftUntried: "the app stopped answering",
+  },
 };
 
 export const describeStop = (stop: StopReason) =>

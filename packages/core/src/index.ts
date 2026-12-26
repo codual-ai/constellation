@@ -20,7 +20,9 @@ export {
   controllerNameSchema,
   type ElementState,
   elementStateSchema,
+  FIRST_CHECKED_VERSION,
   FIRST_CURRENT_IDS_VERSION,
+  LAST_SKELETON_IDS_VERSION,
   type Link,
   type LinkKind,
   linkKindSchema,
@@ -46,5 +48,5 @@ export {
   unreachedViewSchema,
 } from "./schema.js";
 export { screenLabel } from "./screen-label.js";
-export { oneScreenPerView } from "./screens-by-view.js";
+export { oneScreenPerView, shownScreenCount } from "./screens-by-view.js";
 export { NAME_MAX_LENGTH, shortNameSchema } from "./short-name.js";

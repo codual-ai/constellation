@@ -55,6 +55,14 @@ export function dismissButton(elements: readonly ScreenElement[]): ScreenElement
 export const hasTabBar = (elements: readonly ScreenElement[]) =>
   allElements(elements).some((element) => element.role === "tabBar");
 
+/** Whether the screen shows a navigation bar. */
+export const hasNavigationBar = (elements: readonly ScreenElement[]) =>
+  allElements(elements).some((element) => element.role === "navigationBar");
+
+/** Whether the screen shows a navigation or tab bar. */
+export const hasBars = (elements: readonly ScreenElement[]) =>
+  allElements(elements).some((element) => BAR_ROLES.has(element.role));
+
 /** Whether the element is a button of a tab bar on screen, which leads to another tab. */
 export const isTabButton = (elements: readonly ScreenElement[], element: ScreenElement) =>
   element.role === "button" &&

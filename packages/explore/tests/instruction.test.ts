@@ -14,6 +14,12 @@ describe("explorationInstruction", () => {
     );
   });
 
+  it("asks the agent to say, as it finishes, when part of the app needs signing in", () => {
+    expect(explorationInstruction(BASE)).toContain(
+      "Set needsSignIn when part of the app you saw needs signing in",
+    );
+  });
+
   it("says nothing of missed screens when there are none, and lists at most 30", () => {
     expect(explorationInstruction(BASE)).not.toContain("no run has reached");
     const many = Array.from({ length: 32 }, (_, index) => `Screen ${index + 1}`);

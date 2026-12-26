@@ -22,12 +22,24 @@ import {
   type ScreenElement,
   type TypingRefusal,
 } from "@codual/runner";
-import { backButton, dismissButton, hasTabBar, isTabButton, screenSize, sheetGrabber } from "./elements.js";
+import { namesFromCode, writtenCodeName } from "./code-names.js";
+import {
+  backButton,
+  dismissButton,
+  hasBars,
+  hasNavigationBar,
+  hasTabBar,
+  isTabButton,
+  screenSize,
+  sheetGrabber,
+} from "./elements.js";
 import { ignoringNumbers, namesFromLinks, screenFingerprint, screenName, UNTITLED } from "./fingerprint.js";
 import { type Frontier, nearestFrontier, nothingUntried } from "./frontier.js";
 import { captureImage } from "./images.js";
 import { LAUNCH_SCREEN, LAUNCH_TRIGGER } from "./launch-names.js";
 import { isOverlay, overlayKey } from "./overlay.js";
+import { lostAppKind } from "./runner-errors.js";
+import { fixedTitle, isPanelOver, isTitleHiddenByMode, screenId } from "./screen-identity.js";
 import { type SettleTiming, settledScreen } from "./settled-screen.js";
 import {
   everyTappable,
@@ -46,6 +58,7 @@ import {
   isTextField,
   markTried,
   pointTapTrigger,
+  shownNow,
   tappableAt,
   tappableKey,
   untried,
@@ -100,6 +113,14 @@ export interface ExplorationOptions {
   onStep?: (() => Promise<void>) | undefined;
 }
 
+/** Where a look at the app belongs, and the code that shows it when known. */
+interface Placed {
+  id: string;
+  view: View;
+  state: Pick<ScreenState, "kind" | "key">;
+  code: ControllerName | undefined;
+}
+
 interface Step {
   trigger: string;
   kind: LinkKind;
@@ -145,8 +166,16 @@ export class Exploration {
   private readonly screensWithItems = new Set<string>();
   /** Sign-in screens left to the user, signed in or skipped: nothing on them is tried or asked about again. */
   private readonly leftToUser = new Set<string>();
-  /** Screens whose view controller this run has learned from the app. */
-  private readonly controllersAsked = new Set<string>();
+  /** The code the app last said shows each skeleton this run, by its fingerprint, for a look it can't say of. */
+  private readonly codeBySkeleton = new Map<string, ControllerName>();
+  /** Whether the last screen placed, beneath any menu or panel open now, has a navigation or tab bar. */
+  private screenHasBars = false;
+  private screenHasBack = false;
+  /** The screens seen as a mode of a titled screen, by the id they would have, and the titled screen's id. */
+  private readonly modeOf = new Map<string, string>();
+  private isSignInNeeded = false;
+  /** The screens seen this run told apart by a title they show, which a mode such as a search under way may hide. */
+  private readonly titledIds = new Set<string>();
   private hasSkippedSignInUnasked = false;
   private stepsStuckAtSignIn = 0;
   /** Aborted once exploring stops, so a question left waiting for the user ends too. */
@@ -156,7 +185,7 @@ export class Exploration {
     this.stopped = new Promise((resolve) => {
       this.announceStop = resolve;
     });
-    // A version 1 map's screen ids came from an older fingerprint, so none would match; start afresh.
+    // An older map's screen ids came from an older rule, so none would match; start afresh.
     const previous =
       (options.previous?.version ?? 0) >= FIRST_CURRENT_IDS_VERSION ? options.previous : undefined;
     this.code = previous?.code;
@@ -255,8 +284,23 @@ export class Exploration {
     await this.queue;
   }
 
+  /** Why exploring stopped, once it has. */
+  get stopReason(): StopReason | undefined {
+    return this.stop;
+  }
+
   get actions(): number {
     return this.progress.actions;
+  }
+
+  /** Notes whether the agent last said part of the app needs signing in, whatever stops exploring. */
+  noteSignInNeeded(isNeeded: boolean): void {
+    this.isSignInNeeded = isNeeded;
+  }
+
+  /** Whether signing in would show more: a sign-in screen was skipped with no one to ask, or the agent said so. */
+  get signInNeeded(): boolean {
+    return this.hasSkippedSignInUnasked || this.isSignInNeeded;
   }
 
   /** Whether a sign-in screen was skipped because no one was there to ask. */
@@ -301,13 +345,17 @@ export class Exploration {
 
   map(): ConstellationMap {
     const links = [...this.links.values()];
+    const screens = [...this.screens.values()];
     const linkNames = namesFromLinks(links);
+    const codeNames = namesFromCode(screens);
+    const nameOf = (screen: Screen) =>
+      screen.name === UNTITLED
+        ? (linkNames.get(screen.id) ?? UNTITLED)
+        : (codeNames.get(screen.id) ?? screen.name);
     return {
       version: MAP_VERSION,
       app: { name: this.options.appName, platform: "ios" },
-      screens: [...this.screens.values()].map((screen) =>
-        screen.name === UNTITLED ? { ...screen, name: linkNames.get(screen.id) ?? UNTITLED } : screen,
-      ),
+      screens: screens.map((screen) => ({ ...screen, name: nameOf(screen) })),
       links,
       ...(this.code === undefined ? {} : { code: this.code }),
     };
@@ -397,13 +445,18 @@ export class Exploration {
    */
   private async record(): Promise<Sighting> {
     const elements = await settledScreen(() => this.options.app.describeScreen(), this.options.settle);
-    const { id, view, state } = this.place(elements);
+    const { id, view, state, code } = await this.place(elements);
     const known = this.screens.get(id) ?? { id, name: UNTITLED, states: [], tappables: [] };
-    // Named afresh from what it shows each time, so a better rule renames screens an earlier run named.
+    // A screen named by its title keeps it, even in a mode that hides it.
+    const keepsName = this.titledIds.has(id) && known.states.length > 0;
     const screen =
       view === "overlay"
         ? known
-        : await this.withController({ ...known, name: screenName(elements) ?? UNTITLED });
+        : {
+            ...known,
+            name: keepsName ? known.name : nameFrom(known, elements, code),
+            ...(code === undefined ? {} : { controller: code }),
+          };
     const added = needsState(screen.states, state)
       ? withState(screen.states, {
           ...state,
@@ -416,7 +469,10 @@ export class Exploration {
         ? { ...screen, states: withOverlayTappables(added, state.key, elements) }
         : { ...screen, states: added, tappables: withNewTappables(screen.tappables, elements) };
     this.screens.set(id, recorded);
-    const tappables = view === "overlay" ? overlayTappables(recorded.states, state.key) : recorded.tappables;
+    const tappables =
+      view === "overlay"
+        ? overlayTappables(recorded.states, state.key)
+        : shownNow(recorded.tappables, elements);
     this.current = this.sighting(recorded, {
       view,
       elements,
@@ -425,13 +481,18 @@ export class Exploration {
     return this.current;
   }
 
-  /** The screen with its view controller, asked of the app once a run, so a changed one replaces an earlier run's. */
-  private async withController(screen: Screen): Promise<Screen> {
-    if (this.options.askController === undefined || this.controllersAsked.has(screen.id)) return screen;
-    const controller = await this.options.askController();
-    if (controller === undefined) return screen;
-    this.controllersAsked.add(screen.id);
-    return { ...screen, controller };
+  /**
+   * The code that shows the look, asked of the app every time, since two screens can look alike. When the app can't
+   * say, the code it last said shows the same skeleton this run; undefined when there is none.
+   */
+  private async codeOf(elements: readonly ScreenElement[]): Promise<ControllerName | undefined> {
+    const { askController } = this.options;
+    if (askController === undefined) return undefined;
+    const skeleton = screenFingerprint(elements);
+    const code = await askController();
+    if (code === undefined) return this.codeBySkeleton.get(skeleton);
+    this.codeBySkeleton.set(skeleton, code);
+    return code;
   }
 
   private isSkippedUnasked({ screen }: Sighting): boolean {
@@ -443,24 +504,49 @@ export class Exploration {
     return this.leftToUser.has(screen.id) ? [] : tappables;
   }
 
-  /** Where the sighting belongs: a menu over the screen before it is that screen's overlay; else its own screen. */
-  private place(elements: readonly ScreenElement[]): {
-    id: string;
-    view: View;
-    state: Pick<ScreenState, "kind" | "key">;
-  } {
-    const under = this.current?.screen;
-    if (under !== undefined && isOverlay(elements)) {
-      return { id: under.id, view: "overlay", state: { kind: "overlay", key: overlayKey(elements) } };
-    }
-    const id = screenFingerprint(elements);
-    const content = readContent(elements);
+  /**
+   * Where the look belongs: a menu over the screen before, or a panel the same code opens over it, is that screen's
+   * overlay; anything else is the screen `screenId` names, new or seen before.
+   */
+  private async place(elements: readonly ScreenElement[]): Promise<Placed> {
+    const under = this.current;
+    // A sign-in screen is always its own, so skipping it never leaves the screen beneath to the user.
+    const isSignIn = hasPasswordField(elements);
+    if (under !== undefined && !isSignIn && isOverlay(elements)) return overlayOn(under.screen, elements);
+    const code = await this.codeOf(elements);
+    const ownId = screenId(elements, code);
+    // A screen already known, such as one gone back to, is that screen, however it looks beside the last one.
+    const beneath = under === undefined || this.screens.has(ownId) ? undefined : under.screen;
+    const isPanel =
+      beneath !== undefined &&
+      !isSignIn &&
+      isPanelOver({ code: beneath.controller, hasBars: this.screenHasBars }, { elements, code });
+    if (isPanel) return overlayOn(beneath, elements);
+    const isTitled = beneath !== undefined && this.titledIds.has(beneath.id);
+    const beneathLook = { code: beneath?.controller, isTitled, hasBack: this.screenHasBack };
+    if (beneath !== undefined && isTitleHiddenByMode(beneathLook, { elements, code }))
+      this.modeOf.set(ownId, beneath.id);
+    // Once seen as a mode of a titled screen, it is that screen's mode however it is reached again.
+    const modeOf = this.modeOf.get(ownId);
+    const id = modeOf ?? ownId;
+    if (code !== undefined && !isSignIn && fixedTitle(elements) !== undefined) this.titledIds.add(id);
+    this.screenHasBars = hasBars(elements);
+    this.screenHasBack = backButton(elements) !== undefined;
+    const read = readContent(elements);
+    // A mode that hides the title is a state of its own, even with the same rows.
+    const content =
+      modeOf === undefined ? read : { ...read, key: [TITLE_HIDDEN, read.key].filter(Boolean).join("; ") };
     const kind = stateKind(content, {
       isFirstState: !this.screens.has(id),
       hasShownItems: this.screensWithItems.has(id),
     });
     if (content.hasItems) this.screensWithItems.add(id);
-    return { id, view: this.screens.has(id) ? "seen before" : "new", state: { kind, key: content.key } };
+    return {
+      id,
+      view: this.screens.has(id) ? "seen before" : "new",
+      state: { kind, key: content.key },
+      code,
+    };
   }
 
   private sighting(screen: Screen, inView: Pick<Sighting, "view" | "elements" | "tappables">): Sighting {
@@ -531,10 +617,16 @@ export class Exploration {
     if (!this.links.has(key)) this.links.set(key, { from, to, trigger, kind, confirmed: true });
   }
 
-  /** A step that may add to the map. */
+  /** A step that may add to the map; one that finds the app gone ends exploring, and no step runs after it. */
   private stepInTurn(step: () => Promise<Sighting>): Promise<Sighting> {
     return this.inTurn(async () => {
-      const sighting = await step();
+      if (this.stop?.kind === "app-lost") throw new Error(this.stop.message);
+      const sighting = await step().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        const lost = lostAppKind(message);
+        if (lost !== undefined) this.finish({ kind: "app-lost", error: lost, message });
+        throw error;
+      });
       await this.options.onStep?.();
       // Whoever heard the step may have stopped exploring.
       return { ...sighting, stop: this.stop };
@@ -557,6 +649,36 @@ function tapOn(
   const element = findElement(elements, target.element);
   return { point: centerOf(element), control: controlAround(elements, element) };
 }
+
+const overlayOn = (under: Screen, elements: readonly ScreenElement[]): Placed => ({
+  id: under.id,
+  view: "overlay",
+  state: { kind: "overlay", key: overlayKey(elements) },
+  code: undefined,
+});
+
+/**
+ * A screen's name from a look at it. Without known code it is named afresh each time, so a better rule renames screens
+ * an earlier run named. Shown by known code, it is named by its fixed title. Under a navigation bar without one, what
+ * it shows is a page that changes from look to look (an article, a revision), so it is named by its code, which the
+ * map reads in words; elsewhere, by its first look.
+ */
+function nameFrom(
+  known: Screen,
+  elements: readonly ScreenElement[],
+  code: ControllerName | undefined,
+): string {
+  const shown = screenName(elements) ?? UNTITLED;
+  if (code === undefined) return shown;
+  const title = fixedTitle(elements);
+  if (title !== undefined) return title;
+  const byCode = writtenCodeName(code);
+  if (hasNavigationBar(elements) && byCode !== undefined) return byCode;
+  return known.states.length === 0 || known.name === UNTITLED ? shown : known.name;
+}
+
+/** The state key's mark for a look in a mode that hides the screen's title. */
+const TITLE_HIDDEN = "title hidden";
 
 const linkKey = (from: string, to: string, trigger: string) => JSON.stringify([from, to, trigger]);
 

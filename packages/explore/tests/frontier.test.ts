@@ -50,6 +50,18 @@ describe("nearestFrontier", () => {
     ]);
   });
 
+  it("favors a screen with untried controls over a nearer one with only untried links in its text", () => {
+    const article = new Map([
+      ["home", [tappable("a", "tried")]],
+      ["article", [tappable("link:Titan"), tappable("button:Tabs Button", "tried")]],
+      ["settings", [tappable("button:About")]],
+    ]);
+    const toArticle = link("home", "article", "Tap Penguin");
+    const toSettings = link("article", "settings", "Tap Settings");
+    expect(nearestFrontier("home", article, [toArticle, toSettings])?.screen).toBe("settings");
+    expect(nearestFrontier("home", article, [toArticle])?.screen).toBe("article");
+  });
+
   it("says nothing when no known link leads to more", () => {
     expect(nearestFrontier("home", states, [link("settings", "about", "Tap About")])).toBeUndefined();
   });

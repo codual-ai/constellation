@@ -199,7 +199,7 @@ describe("parseMap", () => {
   });
 
   it("refuses an unknown version", () => {
-    expect(parseObject({ ...map([]), version: 6 })).toThrow();
+    expect(parseObject({ ...map([]), version: 7 })).toThrow();
   });
 
   it("refuses unknown fields", () => {

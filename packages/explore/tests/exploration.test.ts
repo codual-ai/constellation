@@ -46,7 +46,7 @@ describe("Exploration", () => {
     ]);
   });
 
-  it("asks the app for each new screen's view controller once, and keeps it", async () => {
+  it("asks the app which code shows every look, and keeps it on the screen", async () => {
     const app = fakeApp({ ...TABLES }, "home");
     const askedOn: string[] = [];
     const exploration = new Exploration({
@@ -64,7 +64,7 @@ describe("Exploration", () => {
     const home = await exploration.look();
     const join = await exploration.tap({ element: "Join a table" });
     await exploration.back();
-    expect(askedOn).toEqual(["home", "join"]);
+    expect(askedOn).toEqual(["home", "join", "home"]);
     const controllerOf = (id: string) => exploration.map().screens.find((each) => each.id === id)?.controller;
     expect(controllerOf(home.screen.id)).toEqual({
       kind: "viewController",
@@ -78,7 +78,7 @@ describe("Exploration", () => {
     });
   });
 
-  it("asks again on a later run, so a screen's changed view controller replaces the earlier one", async () => {
+  it("knows a screen by the code that shows it, so other code with the same look is another screen", async () => {
     const app = fakeApp({ ...TABLES }, "home");
     const run = async (name: string, previous?: ConstellationMap) => {
       const exploration = new Exploration({
@@ -94,9 +94,11 @@ describe("Exploration", () => {
       await exploration.look();
       return exploration.map();
     };
-    const later = await run("HomeViewController", await run("OldHomeViewController"));
-    expect(later.screens.map((each) => each.controller)).toEqual([
+    const first = await run("HomeViewController");
+    expect((await run("HomeViewController", first)).screens).toHaveLength(1);
+    expect((await run("TablesViewController", first)).screens.map((each) => each.controller)).toEqual([
       { kind: "viewController", name: "HomeViewController" },
+      { kind: "viewController", name: "TablesViewController" },
     ]);
   });
 
@@ -423,10 +425,10 @@ describe("Exploration on a real app's screens", () => {
     expect(again.untriedLeft).toEqual({ elements: 1, screens: 1 });
   });
 
-  it("starts afresh from a version 1 map, whose screen ids can't match any more", async () => {
+  it("starts afresh from a version 5 map, whose screen ids came from an older rule", async () => {
     const { exploration: first } = await watching("tables-one-group");
     await first.look();
-    const old = { ...first.map(), version: 1 as const };
+    const old = { ...first.map(), version: 5 as const };
     const again = new Exploration({
       app: recordedApp("join"),
       appName: "Cards",

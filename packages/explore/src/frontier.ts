@@ -1,5 +1,5 @@
 import type { Link, Tappable } from "@codual/constellation-core";
-import { untried } from "./tappables.js";
+import { isTextLink, untried } from "./tappables.js";
 
 /** The nearest other screen with untried elements, and the link triggers that lead there. */
 export interface Frontier {
@@ -10,7 +10,9 @@ export interface Frontier {
 
 /**
  * A shortest way, over the links seen so far, from `start` to a screen with something untried; undefined when none
- * is reachable. Ties go to the trigger first in text order, so the hint is the same on every run.
+ * is reachable. A screen with untried controls wins over a nearer one with only untried links in its text, which
+ * mostly lead to more of the same screen. Ties go to the trigger first in text order, so the hint is the same on
+ * every run.
  */
 export function nearestFrontier(
   start: string,
@@ -23,19 +25,31 @@ export function nearestFrontier(
     fromHere.push(link);
     linksFrom.set(link.from, fromHere);
   }
-  const stepsTo = new Map<string, string[]>([[start, []]]);
+  const cameFrom = new Map<string, Link | undefined>([[start, undefined]]);
   const queue = [start];
+  let nearestWithLinksOnly: { screen: string; untried: number } | undefined;
   for (let screen = queue.shift(); screen !== undefined; screen = queue.shift()) {
-    const steps = stepsTo.get(screen) ?? [];
-    const count = untried(tappablesByScreen.get(screen) ?? []).length;
-    if (screen !== start && count > 0) return { screen, untried: count, steps };
+    const left = untried(tappablesByScreen.get(screen) ?? []);
+    if (screen !== start && left.length > 0) {
+      if (!left.every(isTextLink)) return { screen, untried: left.length, steps: stepsTo(screen, cameFrom) };
+      nearestWithLinksOnly ??= { screen, untried: left.length };
+    }
     for (const link of linksFrom.get(screen) ?? []) {
-      if (stepsTo.has(link.to)) continue;
-      stepsTo.set(link.to, [...steps, link.trigger]);
+      if (cameFrom.has(link.to)) continue;
+      cameFrom.set(link.to, link);
       queue.push(link.to);
     }
   }
-  return undefined;
+  if (nearestWithLinksOnly === undefined) return undefined;
+  return { ...nearestWithLinksOnly, steps: stepsTo(nearestWithLinksOnly.screen, cameFrom) };
+}
+
+/** The triggers that lead to `screen`, from the link each screen was first reached by. */
+function stepsTo(screen: string, cameFrom: ReadonlyMap<string, Link | undefined>): string[] {
+  const steps: string[] = [];
+  for (let link = cameFrom.get(screen); link !== undefined; link = cameFrom.get(link.from))
+    steps.push(link.trigger);
+  return steps.reverse();
 }
 
 // By UTF-16 code unit rather than locale, so every machine picks the same way.

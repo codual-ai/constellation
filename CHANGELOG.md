@@ -5,6 +5,55 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `exploreApp` takes a `model`, the agent's own id for the model it runs, passed with the agent's model flag; the
+  agent's default when not given.
+- `@codual/constellation/map` exports `shownScreenCount`, the screens a map shows counted as the map page does, so a
+  program can count them without the page's own code.
+- `exploreApp`'s result lists what is left for the user as `needsYou`: signing in, when exploring stopped at or skipped
+  a sign-in screen or the agent finished saying the rest needs signing in (`done`'s new `needsSignIn`), and a code
+  check that failed, so a host can show it instead of a normal finish.
+- `exploreApp` fails with an `ExploreError` whose `kind` says why (`agent-missing`, `build-failed`, `device-busy`,
+  `device-timed-out`, `device-failed-to-start`, `app-not-opened`, `app-closed`, `device-not-responding`, `stopped` or
+  `other`), so a host no longer reads the message's words.
+- Exploring stops once the app closes or the device stops answering, even while the agent is at work, and
+  `exploreApp` then fails with `app-closed` or `device-not-responding`, instead of finishing as if all were well. It
+  still ties the map to the code and saves it first, since that reads the code, not the device. A sign-in form is
+  always a screen of its own, so skipping it never leaves another screen to the user.
+
+### Changed
+
+- Exploring knows a screen by the code that shows it and its fixed title, or the code alone when it has none. A title
+  counts only when the navigation bar shows it, not when it is only the bar's id, as under a page whose bar shows a
+  logo or nothing, where the id is the page's or the way back's title. The same screen with other rows, results or
+  articles, reached another way (with or without a back or home button), or with a search or find bar under way, is no
+  longer saved again; the find bar is a state of the screen. A panel the same code opens over a screen, such as a
+  filter, is a state of that screen too. The map is version 6; exploring starts afresh from an older map, which still
+  reads, and moves the names and modules people chose for its screens (`names.json`, `modules.json`) to the screens'
+  new ids, dropping only those it can't match.
+- A screen whose title a screen other code shows also has is named by its own code when that says more about the same
+  thing, such as "Search settings" or "Preferred languages". A name that is code, such as
+  `Reader.SinglePageWebView`, or counts something, such as "4 tabs", reads as its code's name in words, and so does
+  a page under a navigation bar that shows no title, such as "Article", instead of "Home" or the first article seen.
+  Names that differ only in capitals ("Year in Review", "Year in review") count as shared.
+- A title that is a value that changes (a date, a time, a count, a number), or that a text field on the screen holds
+  (something the user made and can rename, such as a list), is not the screen's title: the screen is one screen per
+  code and is named by its code, such as "List detail", not by the date or the list's name.
+- A screen whose title a mode hides, such as a search under way, stays that screen when reached from it: the same code
+  under a navigation bar that shows no title, without a way back the titled screen lacked, is a state of that screen
+  (marked "title hidden"), keeping its name, however it is reached again.
+- The agent is pointed to a screen's untried controls before the links in its text, and is offered only what is on
+  screen now.
+- `onProgress`, the run's summary and `exploreApp`'s result count screens as the map page does, the screens one code
+  view draws once; the result has the count as `screens`. The summary lists links and what is left the same way.
+- Uses `@codual/runner` 0.10.2: a computer going to sleep no longer ends exploring, and a project with a desktop app
+  and a phone app builds the phone app.
+- `agentError` in the result is `{ kind, message }`, its kind `agent-didnt-start`, `agent-signed-out` or
+  `agent-failed`; it was the message alone.
+
 ## 0.8.0 - 2026-12-25
 
 ### Added

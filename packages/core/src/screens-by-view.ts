@@ -9,9 +9,7 @@ import { screenLabel } from "./screen-label.js";
  * known view, stay apart. Links between the screens joined, which only change the view's state, are dropped.
  */
 export function oneScreenPerView(map: ConstellationMap): ConstellationMap {
-  const groups = groupBy(map.screens, (screen) =>
-    screen.source === undefined || screen.view === undefined ? `screen ${screen.id}` : viewKey(screen),
-  );
+  const groups = groupBy(map.screens, viewKey);
   const joinedId = new Map<string, string>();
   const screens = [...groups.values()].map((group) => {
     const joined = joinScreens(group);
@@ -21,7 +19,14 @@ export function oneScreenPerView(map: ConstellationMap): ConstellationMap {
   return { ...map, screens, links: relinked(map.links, joinedId) };
 }
 
-const viewKey = (screen: Screen) => `view ${screen.source?.file}:${screen.source?.line}`;
+/** How many screens the map shows: the screens one code view draws count once, as on the map page. */
+export const shownScreenCount = (map: ConstellationMap): number => new Set(map.screens.map(viewKey)).size;
+
+/** The code view that draws the screen, where it's declared; a screen drawn by no known view is its own. */
+const viewKey = (screen: Screen) =>
+  screen.source === undefined || screen.view === undefined
+    ? `screen ${screen.id}`
+    : `view ${screen.source.file}:${screen.source.line}`;
 
 /**
  * One screen as it is; several as the first seen, keeping its name, with all their states, each named by its screen's

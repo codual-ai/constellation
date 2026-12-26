@@ -2,6 +2,7 @@ import type { ScreenElement } from "@codual/runner";
 
 export interface ElementOptions {
   id?: string;
+  value?: string;
   frame?: ScreenElement["frame"];
   children?: readonly ScreenElement[];
 }
@@ -10,11 +11,12 @@ export interface ElementOptions {
 export const element = (
   role: string,
   label?: string,
-  { id, frame = [0, 0, 10, 10], children = [] }: ElementOptions = {},
+  { id, value, frame = [0, 0, 10, 10], children = [] }: ElementOptions = {},
 ): ScreenElement => ({
   role,
   ...(label === undefined ? {} : { label }),
   ...(id === undefined ? {} : { id }),
+  ...(value === undefined ? {} : { value }),
   frame,
   children,
 });

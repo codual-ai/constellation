@@ -113,9 +113,9 @@ it("explore gives the app a token command's token, and nothing else: no output, 
     throw new Error("Nothing is built here.");
   });
   const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-  await expect(explore([folder, "--allow-token-command"])).rejects.toThrow(
-    new Error("Nothing is built here."),
-  );
+  await expect(explore([folder, "--allow-token-command"])).rejects.toMatchObject({
+    message: "Nothing is built here.",
+  });
   expect(launched).toMatchObject({ environment: { CONSTELLATION_AUTH_TOKEN: "hunter2-token" } });
   const files = await readdir(folder, { recursive: true });
   const texts = await Promise.all(files.map((file) => readFile(path.join(folder, file), "utf8")));
@@ -126,11 +126,10 @@ it("explore gives the app a token command's token, and nothing else: no output, 
 
 it("explore without a terminal doesn't run a token command it wasn't allowed to, and builds nothing", async () => {
   const folder = await projectWithConfig(JSON.stringify({ login: { tokenCommand: "touch ran" } }));
-  await expect(explore([folder])).rejects.toThrow(
-    new Error(
+  await expect(explore([folder])).rejects.toMatchObject({
+    message:
       "constellation.json wants to run a command to get a sign-in token, and no one is at a terminal to approve it. Run constellation explore in one, or pass --allow-token-command to allow it for this run.",
-    ),
-  );
+  });
   expect(createRunner).not.toHaveBeenCalled();
   expect(await readdir(folder)).toEqual([CONFIG]);
 });
@@ -156,9 +155,9 @@ it.each([
 
 it("explore says the agent isn't installed before building anything", async () => {
   vi.stubEnv("PATH", await tempFolder());
-  await expect(explore([await tempFolder()])).rejects.toThrow(
-    new Error("claude isn't installed, or isn't on your PATH. Install it, or choose another agent."),
-  );
+  await expect(explore([await tempFolder()])).rejects.toMatchObject({
+    message: "claude isn't installed, or isn't on your PATH. Install it, or choose another agent.",
+  });
   expect(createRunner).not.toHaveBeenCalled();
 });
 
@@ -208,6 +207,18 @@ it("an app that runs exploring hears that it's building, and why it failed", asy
     "Nothing is built here.",
   );
   expect(stages).toEqual([{ kind: "building", simulatorName: "Codual Test iPhone" }]);
+});
+
+it("an app that runs exploring hears why it failed as a kind, not only in words", async () => {
+  const folder = await tempFolder();
+  openApp.mockRejectedValueOnce(new Error("xcodebuild build failed:\nerror: no such module"));
+  await expect(exploreApp(folder)).rejects.toMatchObject({ name: "ExploreError", kind: "build-failed" });
+  await expect(exploreApp(folder)).rejects.toMatchObject({
+    kind: "other",
+    message: "Nothing is built here.",
+  });
+  vi.stubEnv("PATH", await tempFolder());
+  await expect(exploreApp(folder)).rejects.toMatchObject({ kind: "agent-missing" });
 });
 
 it("an app that runs exploring can have it build where another tool built the app", async () => {

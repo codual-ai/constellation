@@ -68,7 +68,7 @@ export async function explore(args: readonly string[]): Promise<void> {
       onStage: (stage) => process.stdout.write(stageText(stage, { agent, minutes })),
     });
     process.stdout.write(`\n${formatSummary(result)}\n\n${codeText(result.code)}\n`);
-    if (result.agentError !== undefined) throw new Error(result.agentError);
+    if (result.agentError !== undefined) throw new Error(result.agentError.message);
   } finally {
     process.off("SIGINT", interrupt);
     process.off("SIGTERM", interrupt);
