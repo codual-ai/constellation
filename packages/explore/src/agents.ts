@@ -20,10 +20,19 @@ export interface AgentAdapter {
   readonly program: string;
   /** Inherited variables it needs, such as its login: exact names, or prefixes ending in `_`. */
   readonly passEnv: readonly string[];
-  command(instruction: string, server: ToolServer): AgentCommand;
+  command(instruction: string, server: ToolServer, options?: AgentOptions): AgentCommand;
   /** Reads what the run spends from the agent's output, one line at a time. */
   meter(): SpendMeter;
 }
+
+/** How to run the agent beyond its defaults. */
+export interface AgentOptions {
+  /** The model it runs, by the agent's own id for it; its default when not given. */
+  model?: string | undefined;
+}
+
+/** The arguments that choose `model`, which both agents take the same way; none for the agent's default. */
+const modelArgs = (model: string | undefined) => (model === undefined ? [] : ["--model", model]);
 
 /** What a run spent: dollars when the agent reports them, else the tokens it used (it was stopped first). */
 export type Spend = { usd: number } | { tokens: number };
@@ -90,11 +99,12 @@ export const claude: AgentAdapter = {
   name: "claude",
   program: "claude",
   passEnv: ["ANTHROPIC_", "CLAUDE_", "XDG_CONFIG_HOME"],
-  command: (instruction, server) => ({
+  command: (instruction, server, { model } = {}) => ({
     file: claude.program,
     args: [
       "-p",
       instruction,
+      ...modelArgs(model),
       "--mcp-config",
       CLAUDE_MCP_CONFIG,
       "--strict-mcp-config",
@@ -156,10 +166,11 @@ export const codex: AgentAdapter = {
   name: "codex",
   program: "codex",
   passEnv: ["OPENAI_", "CODEX_"],
-  command: (instruction, server) => ({
+  command: (instruction, server, { model } = {}) => ({
     file: codex.program,
     args: [
       "exec",
+      ...modelArgs(model),
       "--sandbox",
       "read-only",
       "--skip-git-repo-check",

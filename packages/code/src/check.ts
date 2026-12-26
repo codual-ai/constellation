@@ -4,7 +4,9 @@ import {
   type CodeCoverage,
   type ConstellationMap,
   compareText,
+  FIRST_CHECKED_VERSION,
   FIRST_CURRENT_IDS_VERSION,
+  LAST_SKELETON_IDS_VERSION,
   type Link,
   MAP_FILE,
   MAP_VERSION,
@@ -29,7 +31,7 @@ export interface CheckResult {
  * Whatever an earlier check found that no longer holds is cleared.
  */
 export function checkMap(map: ConstellationMap, code: CodeApp): CheckResult {
-  if (map.version < FIRST_CURRENT_IDS_VERSION)
+  if (map.version < FIRST_CHECKED_VERSION)
     throw new Error(
       "This map's screen ids come from an older Constellation. Explore again before checking it.",
     );
@@ -37,7 +39,8 @@ export function checkMap(map: ConstellationMap, code: CodeApp): CheckResult {
   const openings = matchLinks(map.links, matches, code);
   const checked: ConstellationMap = {
     ...map,
-    version: MAP_VERSION,
+    // Never past the version its screen ids come from, so exploring doesn't carry on from ids it no longer gives.
+    version: map.version >= FIRST_CURRENT_IDS_VERSION ? MAP_VERSION : LAST_SKELETON_IDS_VERSION,
     screens: matches.map(withView),
     links: map.links.map((link) => withCode(link, openings.get(link))),
     code: coverage(map, matches, code),

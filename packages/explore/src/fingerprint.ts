@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Link } from "@codual/constellation-core";
 import { allElements, type ScreenElement } from "@codual/runner";
+import { isChangingValue } from "./changing-values.js";
 import {
   backButton,
   barContents,
@@ -64,18 +65,49 @@ export function screenSkeleton(elements: readonly ScreenElement[]): Skeleton {
 /** The same id for the same skeleton, so a screen keeps its id across visits and runs. */
 export function screenFingerprint(elements: readonly ScreenElement[]): string {
   const { title, bars, controls } = screenSkeleton(elements);
-  const text = JSON.stringify([title ?? "", bars, controls]);
-  return createHash("sha256").update(text).digest("hex").slice(0, FINGERPRINT_LENGTH);
+  return fingerprintOf([title ?? "", bars, controls]);
+}
+
+/** A short id that is the same for the same parts, on every run. */
+export const fingerprintOf = (parts: unknown) =>
+  createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, FINGERPRINT_LENGTH);
+
+/**
+ * The title the navigation bar shows; undefined when the screen has no navigation bar, or one that shows no title.
+ * A bar's id is its title even when a view or nothing stands in its place, and the way back's title when it has none
+ * (a page titled "Home" under Home), so only text the bar shows, outside its buttons, counts: the id when the bar
+ * shows it, else the first such text, for a bar the app gave an id of its own. A value that changes, such as a date,
+ * is no title, since it names the moment, not the screen.
+ */
+export function navigationTitle(elements: readonly ScreenElement[]): string | undefined {
+  const title = shownBarTitle(elements);
+  return title === undefined || isChangingValue(title) ? undefined : title;
+}
+
+/** The text the navigation bar shows as its title, whatever it says; undefined when it shows none. */
+export function shownBarTitle(elements: readonly ScreenElement[]): string | undefined {
+  const bar = allElements(elements).find((element) => element.role === "navigationBar");
+  if (bar === undefined || bar.label !== undefined) return bar?.label;
+  const shown = allElements(withoutButtonText(bar.children)).filter(
+    (element) => element.role === "text" && element.label !== undefined,
+  );
+  return shown.some((text) => text.label === bar.id) ? bar.id : readingOrder(shown)[0]?.label;
+}
+
+/** The elements with nothing inside their buttons, whose text names the button (a way back's "Home"), not the screen. */
+export function withoutButtonText(elements: readonly ScreenElement[]): ScreenElement[] {
+  return elements.map((element) => ({
+    ...element,
+    children: element.role === "button" ? [] : withoutButtonText(element.children),
+  }));
 }
 
 /** The navigation bar's title, else a title-sized heading; undefined when the screen has neither. */
 export function screenTitle(elements: readonly ScreenElement[]): string | undefined {
-  const all = allElements(elements);
-  const bar = all.find((element) => element.role === "navigationBar");
-  const barTitle = bar?.label ?? bar?.id;
+  const barTitle = navigationTitle(elements);
   if (barTitle !== undefined) return barTitle;
-  return readingOrder(outsideLists(elements).filter(isReadableText)).find(
-    (element) => element.frame[3] >= HEADING_MIN_HEIGHT,
+  return readingOrder(outsideLists(withoutButtonText(elements)).filter(isReadableText)).find(
+    (element) => element.frame[3] >= HEADING_MIN_HEIGHT && !isChangingValue(element.label ?? ""),
   )?.label;
 }
 
@@ -88,7 +120,7 @@ export function screenName(elements: readonly ScreenElement[]): string | undefin
   const title = screenTitle(elements) ?? headingWithNumber(elements);
   if (title !== undefined) return title;
   const texts = readingOrder(
-    allElements(elements).filter(
+    allElements(withoutButtonText(elements)).filter(
       (element) =>
         isNamingText(element) && !HAS_DIGIT.test(element.label ?? "") && element.frame[3] >= BODY_MIN_HEIGHT,
     ),
@@ -99,8 +131,8 @@ export function screenName(elements: readonly ScreenElement[]): string | undefin
 
 /** A title-sized heading with a number in it, which the screen's title leaves out so a count can't make a new screen. */
 const headingWithNumber = (elements: readonly ScreenElement[]) =>
-  readingOrder(outsideLists(elements).filter(isNamingText)).find(
-    (element) => element.frame[3] >= HEADING_MIN_HEIGHT,
+  readingOrder(outsideLists(withoutButtonText(elements)).filter(isNamingText)).find(
+    (element) => element.frame[3] >= HEADING_MIN_HEIGHT && !isChangingValue(element.label ?? ""),
   )?.label;
 
 /**

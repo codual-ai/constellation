@@ -53,6 +53,12 @@ describe("claude", () => {
     });
   });
 
+  it("runs the model it is given, and its own default otherwise", () => {
+    const chosen = claude.command(INSTRUCTION, SERVER, { model: "claude-sonnet-5-5" });
+    expect(valueAfter(chosen.args, "--model")).toBe("claude-sonnet-5-5");
+    expect(command.args).not.toContain("--model");
+  });
+
   it("counts the tokens of each reply once when it is stopped before reporting a cost", () => {
     expect(spendOf(claude, [reply("a", 100), reply("a", 100), reply("b", 50)])).toEqual({ tokens: 130 + 80 });
     expect(spendOf(claude, ["not json"])).toBeUndefined();
@@ -61,6 +67,13 @@ describe("claude", () => {
 
 describe("codex", () => {
   const command = codex.command(INSTRUCTION, SERVER);
+
+  it("runs the model it is given before its instruction, and its own default otherwise", () => {
+    const chosen = codex.command(INSTRUCTION, SERVER, { model: "a-model" });
+    expect(valueAfter(chosen.args, "--model")).toBe("a-model");
+    expect(chosen.args.indexOf("--model")).toBeLessThan(chosen.args.indexOf(INSTRUCTION));
+    expect(command.args).not.toContain("--model");
+  });
 
   it("adds up the tokens of its turns", () => {
     const turn = (input: number) =>

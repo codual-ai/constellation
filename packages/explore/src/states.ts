@@ -1,7 +1,7 @@
 import type { Screen, ScreenState, StateKind, Tappable } from "@codual/constellation-core";
 import { allElements, type ScreenElement } from "@codual/runner";
 import { isListItem, isReadableText, outsideLists } from "./elements.js";
-import { markTried, withNewTappables } from "./tappables.js";
+import { elementKey, isTextField, markTried, withNewTappables } from "./tappables.js";
 
 /**
  * A screen keeps at most this many states besides its overlays, so one whose content never settles (a game) can't
@@ -11,17 +11,22 @@ export const MAX_STATES = 6;
 
 /** What a look at a screen shows that can set one state apart from another. */
 export interface Content {
-  /** Whether any list on screen has items, and the app's status lines (texts it gave an id, outside any list). */
+  /**
+   * Whether any list on screen has items, the text fields outside lists (a find bar slid in sets a state apart), and
+   * the app's status lines (texts it gave an id, outside any list).
+   */
   key: string;
   hasItems: boolean;
 }
 
 export function readContent(elements: readonly ScreenElement[]): Content {
   const hasItems = allElements(elements).some(isListItem);
-  const statuses = outsideLists(elements)
+  const outside = outsideLists(elements);
+  const fields = outside.filter(isTextField).map((element) => `field ${JSON.stringify(elementKey(element))}`);
+  const statuses = outside
     .filter((element) => element.id !== undefined && isReadableText(element))
     .map((element) => `status ${JSON.stringify(element.label)}`);
-  return { key: [...(hasItems ? ["list items"] : []), ...statuses].join("; "), hasItems };
+  return { key: [...(hasItems ? ["list items"] : []), ...fields, ...statuses].join("; "), hasItems };
 }
 
 /**

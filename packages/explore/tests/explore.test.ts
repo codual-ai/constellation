@@ -1,7 +1,20 @@
 import { readFileSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { MAP_FILE, parseMap, serializeMap } from "@codual/constellation-core";
+import {
+  type ConstellationMap,
+  MAP_FILE,
+  MAP_VERSION,
+  MODULES_FILE,
+  NAMES_FILE,
+  parseMap,
+  parseModules,
+  parseNames,
+  type Screen,
+  serializeMap,
+  serializeModules,
+  serializeNames,
+} from "@codual/constellation-core";
 import { describe, expect, it } from "vitest";
 import { type ExploreOptions, explore } from "../src/explore.js";
 import { formatSummary } from "../src/summary.js";
@@ -60,6 +73,7 @@ describe("explore with a scripted agent over the MCP server", () => {
     expect(result.map.links.map((link) => link.trigger).sort()).toEqual(["Swipe down", "Tap Join a table"]);
     expect(result.spend).toEqual({ usd: 0.25 });
     expect(formatSummary(result)).toMatch(/2 screens, 2 links, 2 actions, cost \$0\.25\./);
+    expect(result.needsYou).toEqual([]);
     expect(formatSummary(result)).toMatch(/Tables: untried Settings \(the agent finished first\)/);
   });
 
@@ -84,6 +98,39 @@ describe("explore with a scripted agent over the MCP server", () => {
     });
     expect(seen[0]).toEqual({ screens: 1, saved: 1, actions: 0 });
     expect(seen).toContainEqual({ screens: 2, saved: 2, actions: 1 });
+  });
+
+  it("counts the screens one code view draws once, as the map page does", async () => {
+    const mapFolder = path.join(await tempFolder(), ".constellation");
+    const sheet = (id: string, mode: string): Screen => ({
+      id,
+      name: mode,
+      states: [
+        { kind: "default", key: "", image: `images/${"a".repeat(64)}.webp`, seenAt: AT_TEN().toISOString() },
+      ],
+      tappables: [],
+      source: { file: "Sheet.swift", line: 3 },
+      view: "Sheet",
+    });
+    const earlier: Omit<ConstellationMap, "screens"> = {
+      version: MAP_VERSION,
+      app: { name: "Tables", platform: "ios" },
+      links: [],
+    };
+    await mkdir(mapFolder, { recursive: true });
+    await writeFile(
+      path.join(mapFolder, MAP_FILE),
+      serializeMap({ ...earlier, screens: [sheet("create", "Create"), sheet("edit", "Edit")] }),
+    );
+    const heard: number[] = [];
+    const { result } = await scriptedRun(JOIN_AND_BACK, {
+      mapFolder,
+      onProgress: ({ screens }) => heard.push(screens),
+    });
+    expect(result.map.screens).toHaveLength(4);
+    expect(result.screens).toBe(3);
+    expect(heard.at(-1)).toBe(3);
+    expect(formatSummary(result)).toMatch(/: 3 screens,/);
   });
 
   it("doesn't start the agent when stopped as it hears of the first screen", async () => {
@@ -149,6 +196,34 @@ describe("explore with a scripted agent over the MCP server", () => {
     expect(result.map.links).toHaveLength(2);
   });
 
+  it("moves the names and modules people chose for an older map's screens to the ids they have now", async () => {
+    const first = await scriptedRun(JOIN_AND_BACK);
+    const mapFile = path.join(first.mapFolder, MAP_FILE);
+    const current = parseMap(await readFile(mapFile, "utf8"));
+    const home = current.screens.find((screen) => screen.name === "Tables");
+    if (home === undefined) throw new Error("No Tables screen.");
+    const older: ConstellationMap = {
+      ...current,
+      version: 5,
+      screens: [{ ...home, id: "older-tables" }],
+      links: [],
+    };
+    await writeFile(mapFile, serializeMap(older));
+    await writeFile(
+      path.join(first.mapFolder, NAMES_FILE),
+      serializeNames({ "older-tables": "Lobby", gone: "Gone" }),
+    );
+    const chosen = { modules: { "older-tables": "Play", gone: "Old" }, renamed: { Tables: "Play" } };
+    await writeFile(path.join(first.mapFolder, MODULES_FILE), serializeModules(chosen));
+    await scriptedRun([{ tool: "look" }, { tool: "done", args: { reason: "ok" } }], {
+      mapFolder: first.mapFolder,
+    });
+    const names = parseNames(await readFile(path.join(first.mapFolder, NAMES_FILE), "utf8"));
+    const modules = parseModules(await readFile(path.join(first.mapFolder, MODULES_FILE), "utf8"));
+    expect(names).toEqual({ [home.id]: "Lobby" });
+    expect(modules).toEqual({ modules: { [home.id]: "Play" }, renamed: { Tables: "Play" } });
+  });
+
   it("refuses tool calls once exploring has stopped, and tells the agent to call done", async () => {
     const { result, transcript } = await scriptedRun(
       [{ tool: "tap", args: { element: "Join a table" } }, { tool: "back" }, { tool: "look" }],
@@ -177,6 +252,7 @@ describe("explore with a scripted agent over the MCP server", () => {
     const { result, transcript } = await scriptedRun(JOIN_AND_BACK, { app: fakeApp(TABLES, "signIn") });
     expect(result.stop).toEqual({ kind: "sign-in" });
     expect(result.skippedSignInUnasked).toBe(true);
+    expect(result.needsYou).toEqual([{ kind: "sign-in" }]);
     expect(transcript).toBeUndefined();
     expect(result.map.screens).toHaveLength(1);
   });
@@ -213,6 +289,7 @@ describe("explore with a scripted agent over the MCP server", () => {
     expect(app.calls.filter((call) => call.startsWith("tap"))).toHaveLength(2);
     expect(result.stop.kind).toBe("done");
     expect(result.skippedSignInUnasked).toBe(true);
+    expect(result.needsYou).toEqual([{ kind: "sign-in" }]);
     expect(formatSummary(result).split("\n")[2]).toBe(
       "A sign-in screen was skipped: there was no terminal to ask you. Sign in once on the simulator, or set a token in constellation.json, then explore again.",
     );
@@ -280,6 +357,51 @@ describe("explore with a scripted agent over the MCP server", () => {
     expect(result.stop).toEqual({ kind: "interrupted" });
     const saved = parseMap(await readFile(path.join(mapFolder, MAP_FILE), "utf8"));
     expect(saved.screens.map((screen) => screen.name)).toEqual(["Sign in"]);
+  });
+
+  it("finishes, with nothing more asked of the app, when the app is lost at the first look", async () => {
+    const app = {
+      ...fakeApp(TABLES, "home"),
+      describeScreen: () => Promise.reject(new Error("The app is closed.")),
+    };
+    const { result, transcript } = await scriptedRun([{ tool: "look" }], { app });
+    expect(result.stop).toEqual({ kind: "app-lost", error: "app-closed", message: "The app is closed." });
+    expect(transcript).toBeUndefined();
+  });
+
+  it("starts the agent with the model it is given", async () => {
+    const work = await tempFolder();
+    const scripted = scriptedAgent([{ tool: "done", args: { reason: "blocked: test" } }], transcriptIn(work));
+    const models: (string | undefined)[] = [];
+    const agent = {
+      ...scripted,
+      command: (...[instruction, server, options]: Parameters<typeof scripted.command>) => {
+        models.push(options?.model);
+        return scripted.command(instruction, server, options);
+      },
+    };
+    await scriptedRun([], { agent, model: "a-model" });
+    expect(models).toEqual(["a-model"]);
+  });
+
+  it("needs the user to sign in when the agent finishes saying what is left needs it, and not otherwise", async () => {
+    const blocked = { reason: "blocked: the rest needs an account." };
+    const { result } = await scriptedRun([{ tool: "done", args: { ...blocked, needsSignIn: true } }]);
+    expect(result.stop).toEqual({ kind: "done", ...blocked });
+    expect(result.needsYou).toEqual([{ kind: "sign-in" }]);
+    const { result: other } = await scriptedRun([{ tool: "done", args: blocked }]);
+    expect(other.needsYou).toEqual([]);
+    const late = await scriptedRun(
+      [
+        { tool: "tap", args: { element: "Join a table" } },
+        { tool: "done", args: { ...blocked, needsSignIn: true } },
+      ],
+      {
+        budget: { maxActions: 1, maxActionsWithoutNewScreen: 10 },
+      },
+    );
+    expect(late.result.stop).toEqual({ kind: "actions-spent" });
+    expect(late.result.needsYou).toEqual([{ kind: "sign-in" }]);
   });
 
   it("stops at the time limit", async () => {

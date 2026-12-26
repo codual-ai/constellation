@@ -136,15 +136,20 @@ export const codeCoverageSchema = z.strictObject({
 
 /**
  * Version 2 added state keys, overlays and how each element is tried; version 3 the `auto` link kind; version 4 the
- * code check (screens' views and the code's unreached screens); version 5 each screen's view controller and purpose.
- * Older maps still read, but a version 1 map's screen ids came from an older fingerprint.
+ * code check (screens' views and the code's unreached screens); version 5 each screen's view controller and purpose;
+ * version 6 screen ids from the code that shows each screen and its frame. Older maps still read, but their screen ids
+ * came from older rules.
  */
-export const MAP_VERSION = 5;
-/** The first version whose screen ids today's fingerprint still gives. */
-export const FIRST_CURRENT_IDS_VERSION = 2;
+export const MAP_VERSION = 6;
+/** The first version the code check reads: a version 1 map's screen ids came from a fingerprint too old to tie. */
+export const FIRST_CHECKED_VERSION = 2;
+/** The last version whose screen ids came from each screen's skeleton alone, whatever code shows it. */
+export const LAST_SKELETON_IDS_VERSION = 5;
+/** The first version whose screen ids exploring still gives, so a run carries on from it. */
+export const FIRST_CURRENT_IDS_VERSION = MAP_VERSION;
 
 const mapShape = z.strictObject({
-  version: z.literal([1, FIRST_CURRENT_IDS_VERSION, 3, 4, MAP_VERSION]),
+  version: z.literal([1, FIRST_CHECKED_VERSION, 3, 4, LAST_SKELETON_IDS_VERSION, MAP_VERSION]),
   app: z.strictObject({ name: z.string().min(1), platform: platformSchema }),
   screens: z.array(screenSchema),
   links: z.array(linkSchema),

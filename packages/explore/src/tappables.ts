@@ -47,6 +47,8 @@ const RISKY_WORDS = new RegExp(
 const CHOSEN_MARK = "Selected";
 /** Containers whose buttons are options of one choice. */
 const CHOICE_ROLES: ReadonlySet<string> = new Set(["picker", "segmentedControl"]);
+/** How a link's key starts: its role, as `elementKey` writes it. */
+const LINK_KEY = "link:";
 const CAMEL_HUMP = /([a-z])([A-Z])/g;
 const ID_SEPARATORS = /[-_.]/g;
 
@@ -190,11 +192,26 @@ export function withNewTappables(known: readonly Tappable[], elements: readonly 
   return [...known, ...added];
 }
 
+/** Of the tappables a screen has gathered over its looks, those on screen now. */
+export function shownNow(tappables: readonly Tappable[], elements: readonly ScreenElement[]): Tappable[] {
+  const onScreen = tappablesOn(elements);
+  return tappables.filter((tappable) => onScreen.has(tappable.key));
+}
+
 export const markTried = (tappables: readonly Tappable[], key: string): Tappable[] =>
   tappables.map((tappable) => (tappable.key === key ? { ...tappable, state: "tried" } : tappable));
 
 export const untried = (tappables: readonly Tappable[]) =>
   tappables.filter((tappable) => tappable.state === "untried");
+
+/** Whether the tappable is a link in the screen's text, such as one in an article, which mostly opens more content. */
+export const isTextLink = (tappable: Tappable) => tappable.key.startsWith(LINK_KEY);
+
+/** What is untried, the screen's own controls before the links in its text. */
+export const untriedControlsFirst = (tappables: readonly Tappable[]) => {
+  const left = untried(tappables);
+  return [...left.filter((tappable) => !isTextLink(tappable)), ...left.filter(isTextLink)];
+};
 
 function isUnder({ x, y }: Point, element: ScreenElement): boolean {
   const [left, top, width, height] = element.frame;

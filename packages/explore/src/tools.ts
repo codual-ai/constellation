@@ -5,7 +5,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { Exploration, Sighting, TapTarget, UntriedLeft } from "./exploration.js";
 import { describeStop } from "./stops.js";
-import { untried } from "./tappables.js";
+import { untriedControlsFirst } from "./tappables.js";
 
 /** The tools the agent may call, by name; nothing else is offered to it. */
 export const TOOL_NAMES = ["look", "tap", "back", "type", "name", "ask", "done"] as const;
@@ -103,11 +103,16 @@ export function registerTools(server: McpServer, exploration: Exploration): void
   server.registerTool(
     "done",
     {
-      description: `Ends exploring once nothing is untried or exploring has stopped. To end sooner, the reason must start "${BLOCKED}".`,
-      inputSchema: z.strictObject({ reason: z.string().min(1).max(MAX_TEXT_LENGTH) }),
+      description: `Ends exploring once nothing is untried or exploring has stopped. To end sooner, the reason must start "${BLOCKED}". Set needsSignIn when part of the app you couldn't reach needs signing in.`,
+      inputSchema: z.strictObject({
+        reason: z.string().min(1).max(MAX_TEXT_LENGTH),
+        needsSignIn: z.boolean().optional(),
+      }),
     },
-    ({ reason }) =>
+    ({ reason, needsSignIn }) =>
       answerText(async () => {
+        // Heard even when the call is refused, or exploring has already stopped.
+        if (needsSignIn !== undefined) exploration.noteSignInNeeded(needsSignIn);
         const refusal = doneRefusal(reason, await exploration.look(), exploration.untriedLeft);
         if (refusal !== undefined) return refusal;
         exploration.finish({ kind: "done", reason });
@@ -168,7 +173,7 @@ export function describeSighting(sighting: Sighting): string {
 
 /** What is left to try in view, else the way to the nearest screen with something left. */
 function toDo({ tappables, elsewhere }: Pick<Sighting, "tappables" | "elsewhere">): string {
-  const names = untried(tappables).map(({ action, name }) =>
+  const names = untriedControlsFirst(tappables).map(({ action, name }) =>
     action === "type" ? `type into ${JSON.stringify(name)}` : JSON.stringify(name),
   );
   if (names.length > 0) return `Untried here: ${names.join(", ")}.`;

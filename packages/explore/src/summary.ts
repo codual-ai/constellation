@@ -1,15 +1,17 @@
-import { type Screen, screenLabel } from "@codual/constellation-core";
+import { oneScreenPerView, type Screen, screenLabel } from "@codual/constellation-core";
 import type { Spend } from "./agents.js";
 import type { ExploreResult } from "./explore.js";
+import { everyTappable } from "./states.js";
 import { describeStop, untriedBecause } from "./stops.js";
 
 const SKIPPED_REASON = "risky, skipped on purpose";
 const SIGN_IN_SKIPPED =
   "A sign-in screen was skipped: there was no terminal to ask you. Sign in once on the simulator, or set a token in constellation.json, then explore again.";
 
-/** What the run found, why it stopped, and what each screen still has left, for the user. */
+/** What the run found, why it stopped, and what each screen still has left, for the user, as the map page shows it. */
 export function formatSummary(result: ExploreResult): string {
-  const { stop, map, actions, seconds, spend, mapFile } = result;
+  const { stop, actions, seconds, spend, mapFile } = result;
+  const map = oneScreenPerView(result.map);
   const lines = [
     `Explored for ${duration(seconds)}: ${map.screens.length} screens, ${map.links.length} links, ${actions} actions, ${spent(spend)}.`,
     describeStop(stop),
@@ -23,7 +25,9 @@ export function formatSummary(result: ExploreResult): string {
 
 function leftOn(screen: Screen, untriedReason: string): string[] {
   const named = (state: string) =>
-    screen.tappables.filter((tappable) => tappable.state === state).map((tappable) => tappable.name);
+    everyTappable(screen)
+      .filter((tappable) => tappable.state === state)
+      .map((tappable) => tappable.name);
   const parts = [
     ...listed("untried", named("untried"), untriedReason),
     ...listed("skipped", named("skipped-risky"), SKIPPED_REASON),

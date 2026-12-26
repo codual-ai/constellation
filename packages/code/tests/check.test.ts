@@ -2,7 +2,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   type ConstellationMap,
+  LAST_SKELETON_IDS_VERSION,
   MAP_FILE,
+  MAP_VERSION,
   oneScreenPerView,
   parseMap,
   serializeMap,
@@ -140,6 +142,11 @@ describe("checkMap", () => {
     const text = serializeMap(checked);
     expect(explored().version).toBeLessThan(checked.version);
     expect(serializeMap(parseMap(text))).toBe(text);
+  });
+
+  it("never moves a map past the version its screen ids come from", () => {
+    expect(checkMap({ ...explored(), version: 4 }, code).map.version).toBe(LAST_SKELETON_IDS_VERSION);
+    expect(checkMap({ ...explored(), version: MAP_VERSION }, code).map.version).toBe(MAP_VERSION);
   });
 
   it("writes the same map whatever order the screens and links came in", () => {
