@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -19,6 +19,7 @@ import { carryDecisions } from "./carry-decisions.js";
 import { Exploration, type ExploredApp } from "./exploration.js";
 import { explorationInstruction, type Focus } from "./instruction.js";
 import { recordLaunchScreen } from "./launch.js";
+import { makeMapFolder } from "./map-folder.js";
 import { serveTools } from "./server.js";
 import type { SettleTiming } from "./settled-screen.js";
 import type { Budget, StopReason } from "./stops.js";
@@ -94,7 +95,7 @@ export interface ExploreResult {
 export async function explore(options: ExploreOptions): Promise<ExploreResult> {
   const startedAt = Date.now();
   const budget = options.budget ?? DEFAULT_BUDGET;
-  await mkdir(options.mapFolder, { recursive: true });
+  await makeMapFolder(options.mapFolder);
   const mapFile = path.join(options.mapFolder, MAP_FILE);
   const previous = await readMap(mapFile);
   const limit = timeLimit(options.minutes * 60_000, () => exploration.finish({ kind: "time-up" }));
