@@ -86,6 +86,11 @@ describe("explore with a scripted agent over the MCP server", () => {
     expect((await readdir(path.join(first.mapFolder, "images"))).sort()).toEqual(images.sort());
   });
 
+  it("keeps the map folder out of git", async () => {
+    const { mapFolder } = await scriptedRun([{ tool: "done", args: { reason: "Nothing to do." } }]);
+    expect(await readFile(path.join(mapFolder, ".gitignore"), "utf8")).toMatch(/^\*$/m);
+  });
+
   it("has each step in the map file as soon as it's done, not only at the end", async () => {
     const mapFolder = path.join(await tempFolder(), ".constellation");
     const seen: { screens: number; saved: number; actions: number }[] = [];

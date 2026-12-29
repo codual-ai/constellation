@@ -5,6 +5,13 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Git ignores the map folder: exploring writes a `.gitignore` there, unless one is already there, since the map
+  changes on every run and its screenshots can show private data. Delete `.constellation/.gitignore` to commit the map.
+
 ## 0.9.0 - 2026-12-26
 
 ### Added

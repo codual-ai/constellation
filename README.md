@@ -140,6 +140,9 @@ Constellation is free. The agent runs under your own account, and you pay for wh
 
 Set `CONSTELLATION_CACHE_DIR` to keep the builds somewhere else.
 
+Git ignores `.constellation`: the map changes on every run and screenshots can show private data. Constellation
+writes a `.gitignore` there to do it; delete `.constellation/.gitignore` if you want to commit the map.
+
 Constellation creates and uses its own simulator, named `Codual Constellation iPhone`. It never boots, changes or
 shuts down any other simulator. One run uses it at a time. The Simulator window isn't opened for you:
 run `open -a Simulator` to watch, or to sign in.
