@@ -10,7 +10,8 @@ it moved to [codual-ai/runner](https://github.com/codual-ai/runner), kept as his
 ### Changed
 
 - Git ignores the map folder: exploring writes a `.gitignore` there, unless one is already there, since the map
-  changes on every run and its screenshots can show private data. Delete `.constellation/.gitignore` to commit the map.
+  changes on every run and its screenshots can show private data. Empty `.constellation/.gitignore` to commit the map.
+  An existing `--out` folder of another name is left alone, since it may hold your own files.
 
 ## 0.9.0 - 2026-12-26
 
